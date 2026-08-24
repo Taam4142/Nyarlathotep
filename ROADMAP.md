@@ -21,6 +21,8 @@ revertible; none is a prerequisite for using the tool as it stands.
 | **A1** | Broaden `contrast.ts` to inherited-background text | S | Low | Yes | ✅ **Done — 2026-08-21** (`55dc19a`) |
 | **A2** | Decide `SKILL.md`'s fate | S | Low | Yes | ✅ **Done — 2026-08-21** (deleted) |
 | **B** | Scale profile on a long document | M | Low | Yes | ✅ **Done — 2026-08-21** ([`TESTING.md`](TESTING.md) §3f) |
+| **F** | **Rejoin wrapped lines on the OCR path** — measured 28 % more rows than the digital path | M | Med | Yes | **Highest value left** |
+| **G** | Check the proxy rate limit before a 100-page Typhoon run | S | Low | ⚠️ Needs the dashboard | Open |
 | **C** | F5 leftovers — keyboard cell nav, column reorder | M | Med | ⚠️ Partly | Engineer's call |
 | **D1** | ESLint from scratch + `eslint-plugin-jsx-a11y` | M | Low | Yes | Deferred, reason below |
 | **D2** | `npm audit` — needs breaking major bumps | S | Med | Yes | **Engineer's decision** |
@@ -93,6 +95,43 @@ user up front so a 7-minute run does not look like a hang.
    putting a 100-page TOR through Typhoon.
 
 ---
+
+### F — rejoin wrapped lines on the OCR path *(highest value left)*
+
+The scale profile measured it directly: on the **same** 31-page document the OCR path produced
+**617 rows against the digital path's 480** — 28 % more, roughly **137 extra fragments per 31
+pages** for a human to read and merge.
+
+The digital path rejoins wrapped lines from cell geometry ([`tables.ts`](src/lib/tables.ts)).
+OCR has no geometry to rejoin from — **but Tesseract reports per-line bounding boxes and the
+code currently takes only `data.text`**, so the same geometric approach is reachable.
+
+This matters more than anything else outstanding because AMR's TORs are **mostly scanned**, so
+this is the path that runs. It is also the riskiest change left: merging two requirements is
+worse than leaving one split, so it needs the same guards the digital path has (clause ref,
+bullet, indentation) plus verification on a real document.
+
+### G — the rate limit and long documents
+
+[`_guard.js`](functions/api/_guard.js) caps **60 requests per minute per IP** and
+[`DEPLOY.md`](DEPLOY.md) §4 recommends enabling it. Typhoon makes **one call per page**, so a
+100-page TOR is 100 calls. It is **off today** — `ALLOWED_ORIGINS` is set but the rate limit is
+a separate KV binding that defaults to a no-op — so nothing is broken now. Worth deciding
+whether 60/min is the right ceiling *before* switching it on, given one legitimate document can
+consume 100 calls in a sitting.
+
+### Also shipped 2026-08-21, outside this plan
+
+Found by the engineer testing real documents, not by the plan:
+
+- **Markdown leaking into verbatim text** — three markers in succession (`####`, `*`, `\\-`),
+  each hiding clause references. 70 refs recovered on a real 503-row extraction.
+  [`TESTING.md`](TESTING.md) §3g.
+- **Wait-time estimates** during long extractions ([`eta.ts`](src/lib/eta.ts)).
+
+> The pattern is worth stating: **every extraction bug this month came from a real document,
+> and none from the test suite.** The suite protects what is already known; real documents are
+> what find the next thing.
 
 ### Closed questions
 
