@@ -41,6 +41,11 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   const showTr = opts.showTr && rows.some((r) => r.translation);
   const showCat = opts.showCat;
   const showFig = rows.some((r) => !!r.image);
+  // Provenance columns, conditional like Figure: present only when there is
+  // something to put in them. Page is absent on AI-structured extractions,
+  // where the model is never told page positions.
+  const showPage = rows.some((r) => typeof r.page === "number");
+  const showSource = rows.some((r) => !!r.source);
   const verifiedBy = opts.verifiedBy?.trim() || "";
   const date = opts.date || today();
 
@@ -49,15 +54,27 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   wb.created = new Date();
   const ws = wb.addWorksheet((project || "TOR").slice(0, 30));
 
-  // Column widths, in order.
-  const widths = [8, 12, 65];
+  // Column widths, in order. Page and Source sit next to Reference: all three
+  // answer "which requirement is this and where do I find it".
+  const widths = [8, 12];
+  if (showPage) widths.push(7);
+  if (showSource) widths.push(26);
+  widths.push(65);
   if (showTr) widths.push(55);
   if (showCat) widths.push(14);
   widths.push(18, 55, 16, 12);
   if (showFig) widths.push(24);
   widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
   const ncol = widths.length;
-  const statusCol = 3 + (showTr ? 1 : 0) + (showCat ? 1 : 0) + 1;
+  // Item No. + Reference + [Page] + [Source] + Requirement + [Translation] +
+  // [Category], then Status.
+  const statusCol =
+    3 +
+    (showPage ? 1 : 0) +
+    (showSource ? 1 : 0) +
+    (showTr ? 1 : 0) +
+    (showCat ? 1 : 0) +
+    1;
 
   // Title block.
   const title = ws.addRow([project || "TOR Compliance Matrix"]);
@@ -69,7 +86,10 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   ws.addRow([]); // spacer
 
   // Header row.
-  const headerLabels = ["Item No.", "Reference", "Requirement / Specification"];
+  const headerLabels = ["Item No.", "Reference"];
+  if (showPage) headerLabels.push("Page");
+  if (showSource) headerLabels.push("Source Document");
+  headerLabels.push("Requirement / Specification");
   if (showTr) headerLabels.push("English Translation");
   if (showCat) headerLabels.push("Category");
   headerLabels.push("Compliance Status", "Remarks", "Verified By", "Date");
@@ -86,7 +106,11 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
 
   // Data rows.
   rows.forEach((row, i) => {
-    const arr: (string | number)[] = [i + 1, row.ref, row.requirement];
+    const arr: (string | number)[] = [i + 1, row.ref];
+    // Kept as a real number so Excel can sort and filter by it.
+    if (showPage) arr.push(typeof row.page === "number" ? row.page : "");
+    if (showSource) arr.push(row.source ?? "");
+    arr.push(row.requirement);
     if (showTr) arr.push(row.translation);
     if (showCat) arr.push(row.category);
     arr.push(STATUS_LABELS[row.status] || row.status, row.remarks, verifiedBy, date);

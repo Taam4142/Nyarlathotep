@@ -93,3 +93,25 @@ describe("localStorage autosave", () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 });
+
+describe("normalizeRow — provenance survives a save/load round trip", () => {
+  it("keeps page and source", () => {
+    // normalizeRow rebuilds a row field by field rather than spreading, so
+    // anything not listed there is silently lost on reload.
+    const r = normalizeRow({ requirement: "x", page: 12, source: "tor.pdf" });
+    expect(r.page).toBe(12);
+    expect(r.source).toBe("tor.pdf");
+  });
+
+  it("rejects a nonsense page rather than storing it", () => {
+    expect(normalizeRow({ page: 0 }).page).toBeUndefined();
+    expect(normalizeRow({ page: -3 }).page).toBeUndefined();
+    expect(normalizeRow({ page: "twelve" }).page).toBeUndefined();
+    expect(normalizeRow({ page: 4.7 }).page).toBe(4);
+  });
+
+  it("treats a blank source as absent", () => {
+    expect(normalizeRow({ source: "   " }).source).toBeUndefined();
+    expect(normalizeRow({}).source).toBeUndefined();
+  });
+});

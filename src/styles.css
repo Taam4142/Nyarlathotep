@@ -875,6 +875,22 @@
       .c-ref {
         width: 80px;
       }
+      .c-page {
+        width: 56px;
+      }
+      .c-src {
+        width: 150px;
+      }
+      /* Provenance is a record of where the text came from, not an input —
+         styled as quiet secondary text so it never competes with the
+         requirement, which is what the eye should land on. */
+      .prov-cell {
+        color: var(--txt3);
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       .c-req {
         min-width: 220px;
       }
@@ -2023,6 +2039,8 @@
         .table-area td.c-sel,
         .table-area td.c-no,
         .table-area td.c-ref,
+        .table-area td.c-page,
+        .table-area td.c-src,
         .table-area td.c-del {
           flex: 0 0 auto;
           padding: 0;
@@ -2032,13 +2050,23 @@
           display: none;
         }
         .table-area td.c-no::before,
-        .table-area td.c-ref::before {
+        .table-area td.c-ref::before,
+        .table-area td.c-page::before,
+        .table-area td.c-src::before {
           display: inline;
           margin: 0 4px 0 0;
         }
         .table-area td.c-no .td-p,
-        .table-area td.c-ref .td-p {
+        .table-area td.c-ref .td-p,
+        .table-area td.c-page .td-p,
+        .table-area td.c-src .td-p {
           display: inline;
+        }
+        /* On a phone the filename would push the identity strip onto extra
+           lines; cap it and let the title attribute carry the full name. */
+        .table-area td.c-src .td-p {
+          max-width: 9em;
+          vertical-align: bottom;
         }
         .table-area td.c-ref .ref-in {
           width: 5.5em;
@@ -2085,6 +2113,14 @@
         .table-area td.c-sel { order: 1; }
         .table-area td.c-no  { order: 2; }
         .table-area td.c-ref { order: 3; }
+        /* Same order as .c-ref on purpose: equal values fall back to DOM order,
+           which already puts page then source after the reference, and this
+           needs no renumbering of the cells below. Omitting them entirely is
+           NOT harmless — an unset order defaults to 0, which is lower than
+           every value here, and the page landed at the very front of the
+           identity strip, ahead of the checkbox. */
+        .table-area td.c-page { order: 3; }
+        .table-area td.c-src  { order: 3; }
         .table-area td.c-del { order: 4; }
         .table-area td.c-req { order: 5; }
         .table-area td.c-tr  { order: 6; }

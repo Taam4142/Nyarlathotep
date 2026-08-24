@@ -5,6 +5,16 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 
 ## [Unreleased]
 
+### Added
+- **Every requirement now records which page it came from.** A new **Page** column shows the
+  source page, on screen and in the exported Excel, so a requirement can be traced back to the
+  PDF. It is exact rather than estimated — taken from the page loop, not guessed from the text.
+  Rows extracted with Claude or Gemini show “—”, because those engines are never told page
+  positions and a guessed page number would be worse than none.
+- **Requirements also record their source document**, so several TORs can be reviewed in one
+  matrix. The **Source** column appears on screen once there is more than one document to tell
+  apart, and is always included in the Excel export.
+
 ### Fixed
 - **The Markdown fix now applies to the whole document, not just one page at a time.**
   A page consisting only of a bulleted list, with no heading on that page, could still show

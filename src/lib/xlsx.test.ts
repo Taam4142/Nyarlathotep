@@ -79,3 +79,64 @@ describe("matrixToWorkbook", () => {
     expect(matrixFilename("")).toMatch(/^TOR_Compliance_Matrix_/);
   });
 });
+
+describe("matrixToWorkbook — provenance columns", () => {
+  const headerOf = (ws: any) => {
+    for (let n = 1; n <= 10; n++) {
+      const row = ws.getRow(n);
+      if (row.getCell(1).value === "Item No.") {
+        const out: string[] = [];
+        row.eachCell((c: any) => out.push(String(c.value)));
+        return out;
+      }
+    }
+    return [];
+  };
+
+  it("adds Page and Source next to Reference when rows carry them", () => {
+    const rows = [mkRow({ ref: "๓.๑", requirement: "x", page: 4, source: "tor.pdf" })];
+    const ws = matrixToWorkbook({ rows, project: "P", showTr: false, showCat: false }).worksheets[0];
+    expect(headerOf(ws).slice(0, 5)).toEqual([
+      "Item No.",
+      "Reference",
+      "Page",
+      "Source Document",
+      "Requirement / Specification",
+    ]);
+  });
+
+  it("omits both when no row has them, so nothing changes for existing matrices", () => {
+    const rows = [mkRow({ ref: "๓.๑", requirement: "x" })];
+    const ws = matrixToWorkbook({ rows, project: "P", showTr: false, showCat: false }).worksheets[0];
+    const h = headerOf(ws);
+    expect(h).not.toContain("Page");
+    expect(h).not.toContain("Source Document");
+    expect(h.slice(0, 3)).toEqual(["Item No.", "Reference", "Requirement / Specification"]);
+  });
+
+  it("writes the page as a number, so Excel can sort and filter by it", () => {
+    const rows = [mkRow({ requirement: "x", page: 12 })];
+    const ws = matrixToWorkbook({ rows, project: "P", showTr: false, showCat: false }).worksheets[0];
+    let found: unknown = null;
+    ws.eachRow((row: any) => {
+      if (row.getCell(1).value === 1) found = row.getCell(3).value;
+    });
+    expect(found).toBe(12);
+    expect(typeof found).toBe("number");
+  });
+
+  it("still colour-codes the status cell after the columns shift", () => {
+    // statusCol is computed from which optional columns are present; adding two
+    // more in front of Requirement is exactly the kind of change that breaks it.
+    const rows = [mkRow({ requirement: "x", status: "notcomply", page: 2, source: "a.pdf" })];
+    const ws = matrixToWorkbook({ rows, project: "P", showTr: false, showCat: false }).worksheets[0];
+    const header = headerOf(ws);
+    const statusIdx = header.indexOf("Compliance Status") + 1;
+    let cell: any = null;
+    ws.eachRow((row: any) => {
+      if (row.getCell(1).value === 1) cell = row.getCell(statusIdx);
+    });
+    expect(String(cell.value)).toContain("Not Comply");
+    expect(cell.font?.bold).toBe(true);
+  });
+});

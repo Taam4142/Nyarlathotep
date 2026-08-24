@@ -42,6 +42,15 @@ export function normalizeRow(r: any): Row {
       typeof r?.image === "string" && r.image.startsWith("data:")
         ? r.image
         : undefined,
+    // Provenance. Listed explicitly because this function rebuilds a row field
+    // by field rather than spreading — anything omitted here is silently lost
+    // on the next save/load round trip.
+    page:
+      typeof r?.page === "number" && Number.isFinite(r.page) && r.page > 0
+        ? Math.floor(r.page)
+        : undefined,
+    source:
+      typeof r?.source === "string" && r.source.trim() ? r.source : undefined,
   });
 }
 

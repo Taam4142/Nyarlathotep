@@ -77,30 +77,54 @@ export function parseJsonArray(raw: string): ExtractedItem[] {
   );
 }
 
+/** The marker both extraction paths insert between pages. */
+const PAGE_BREAK_LINE = "--- PAGE BREAK ---";
+
 /**
  * No-AI fallback: split raw OCR text into requirement rows, **one row per line**
  * (respecting the source document's line structure). A leading clause reference —
  * ASCII or Thai numerals — populates `ref`; otherwise an auto `CL-###` is used.
  * The full line is kept verbatim as the requirement (per the verbatim law).
+ *
+ * Each row also carries the **1-based page it came from**, counted from the
+ * `--- PAGE BREAK ---` markers both extraction paths already insert
+ * (`pdf.ts` for the digital path, `ocr.ts` for every OCR engine). The marker was
+ * previously discarded here; counting it costs nothing and is exact, because it
+ * is produced by the page loop rather than inferred from the text.
+ *
+ * Page numbers are therefore only as available as this function is — the
+ * AI-structuring paths return rows straight from the model and cannot supply
+ * one. Blank is the honest answer there; a model-guessed page number would be a
+ * fact asserted rather than extracted.
  */
 export function structureWithoutAI(
   rawText: string,
-): { ref: string; requirement: string; category: string }[] {
-  const lines = rawText
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && l !== "--- PAGE BREAK ---")
+): { ref: string; requirement: string; category: string; page: number }[] {
+  const rows: {
+    ref: string;
+    requirement: string;
+    category: string;
+    page: number;
+  }[] = [];
+  let page = 1;
+
+  for (const raw of rawText.split("\n")) {
+    const line = raw.trim();
+
+    if (line === PAGE_BREAK_LINE) {
+      page++;
+      continue;
+    }
+    if (line.length === 0) continue;
     // Drop the committee signature block and page number every TOR page
     // carries. Never requirements, and their share grows with page count.
     // The count removed is reported to the user, so this is not silent.
-    .filter((l) => !isPageFurniture(l));
+    if (isPageFurniture(line)) continue;
 
-  const rows: { ref: string; requirement: string; category: string }[] = [];
-  for (const line of lines) {
     const ref =
       matchClauseRef(line) ??
       `CL-${String(rows.length + 1).padStart(3, "0")}`;
-    rows.push({ ref, requirement: line, category: "General" });
+    rows.push({ ref, requirement: line, category: "General", page });
   }
   return rows;
 }
@@ -317,9 +341,16 @@ export async function extractWithGemini(
   return parsed;
 }
 
+/**
+ * @param source Optional source PDF filename, stamped onto every row.
+ *   `page` is deliberately NOT set here: these rows come back from a model,
+ *   which is never told page positions, so there is nothing to record. The
+ *   filename is known regardless of engine, so it is.
+ */
 export function validateAndMap(
   parsed: ExtractedItem[],
   withTranslation: boolean,
+  source?: string,
 ): Row[] {
   return parsed.map((item, i) => {
     const ref = String(item.ref || `CL-${String(i + 1).padStart(3, "0")}`);
@@ -336,6 +367,7 @@ export function validateAndMap(
       status: "comply",
       remarks: "",
       _warn: warn,
+      source,
     });
   });
 }

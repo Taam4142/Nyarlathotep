@@ -13,6 +13,21 @@ export interface Row {
   _warn: boolean;
   /** Optional cropped figure (JPEG data URL) snipped from the source PDF. */
   image?: string;
+  /**
+   * 1-based page of the source PDF this requirement came from.
+   *
+   * Undefined when it cannot be known rather than guessed: the AI-structuring
+   * paths return rows from the model, which is not told page positions. Kept
+   * separate from `ref` because they answer different questions — `ref` is the
+   * document's own clause number, the thing you cite in correspondence, while
+   * this is where to look it up.
+   */
+  page?: number;
+  /**
+   * Source PDF filename. Per-row rather than document-level so several TORs can
+   * be reviewed in one matrix and each requirement still says where it came from.
+   */
+  source?: string;
 }
 
 export interface LibItem {

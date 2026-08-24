@@ -198,3 +198,48 @@ describe("buildSystemPrompt / buildGeminiPrompt (R8: prompt-injection framing)",
     );
   });
 });
+
+describe("structureWithoutAI — page numbers", () => {
+  const BREAK = "\n\n--- PAGE BREAK ---\n\n";
+
+  it("numbers rows by the page they came from, 1-based", () => {
+    // The marker is inserted by the page loops in pdf.ts and ocr.ts, so the
+    // count is exact rather than inferred from the text.
+    const text = ["๑.๑ หนึ่ง", "๑.๒ สอง"].join("\n") + BREAK + "๒.๑ สาม";
+    const rows = structureWithoutAI(text);
+    expect(rows.map((r) => r.page)).toEqual([1, 1, 2]);
+  });
+
+  it("does not emit the page marker as a requirement", () => {
+    const rows = structureWithoutAI("ก" + BREAK + "ข");
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => !r.requirement.includes("PAGE BREAK"))).toBe(true);
+  });
+
+  it("counts a page even when every line on it was dropped as furniture", () => {
+    // Page 2 is nothing but a signature block. Page 3's rows must still say 3 —
+    // if the counter advanced only on surviving rows they would say 2.
+    const text =
+      "๑.๑ หนึ่ง" + BREAK + "ลงชื่อ........................ประธานกรรมการ" + BREAK + "๓.๑ สาม";
+    const rows = structureWithoutAI(text);
+    expect(rows.map((r) => r.page)).toEqual([1, 3]);
+  });
+
+  it("starts at page 1 for a single-page document with no marker", () => {
+    expect(structureWithoutAI("๑. เดียว")[0].page).toBe(1);
+  });
+});
+
+describe("validateAndMap — provenance", () => {
+  it("stamps the source filename but never a page number", () => {
+    // These rows come back from a model, which is not told page positions.
+    // Blank is honest; a guessed page would be a fact asserted, not extracted.
+    const rows = validateAndMap([{ ref: "1", requirement: "x" }], false, "tor.pdf");
+    expect(rows[0].source).toBe("tor.pdf");
+    expect(rows[0].page).toBeUndefined();
+  });
+
+  it("leaves source undefined when none is given", () => {
+    expect(validateAndMap([{ ref: "1", requirement: "x" }], false)[0].source).toBeUndefined();
+  });
+});

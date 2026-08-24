@@ -546,6 +546,8 @@ function SortableRow({
   index,
   showTr,
   showCat,
+  showPage,
+  showSource,
   selectedRow,
   setSelectedRow,
   upd,
@@ -637,6 +639,23 @@ function SortableRow({
           />
         </div>
       </td>
+      {showPage && (
+        <td className="c-page" role="cell" data-label="Page">
+          {/* Read-only: it records where the text came from, and editing it
+              would make it a claim rather than a record. Em dash when the
+              engine could not supply one (the AI paths). */}
+          <div className="td-p prov-cell">
+            {typeof row.page === "number" ? row.page : "—"}
+          </div>
+        </td>
+      )}
+      {showSource && (
+        <td className="c-src" role="cell" data-label="Source">
+          <div className="td-p prov-cell" title={row.source || ""}>
+            {row.source || "—"}
+          </div>
+        </td>
+      )}
       <td
         className="c-req"
         role="cell"
@@ -824,6 +843,19 @@ function App() {
         const [hist, setHist] = useState(() => emptyUndo()); // undo/redo (F5)
         const [showTr, setShowTr] = useState(() => persisted?.showTr ?? false);
         const [showCat, setShowCat] = useState(() => persisted?.showCat ?? true);
+        // Provenance columns, derived rather than toggled — they appear only
+        // when they carry information.
+        const showPage = rows.some((r) => typeof r.page === "number");
+        // Source is stored on EVERY row so several TORs can share one matrix,
+        // but the column only earns its width once there is more than one
+        // document to tell apart. With a single source it would repeat the same
+        // filename on every row and take space from the requirement text. The
+        // Excel export shows it whenever present, since a delivered file
+        // outlives the session that knows where it came from.
+        const distinctSources = new Set(
+          rows.map((r) => r.source).filter(Boolean),
+        );
+        const showSource = distinctSources.size > 1;
         const [selectedRow, setSelectedRow] = useState(null);
         const [dragging, setDragging] = useState(false);
         const [showHelp, setShowHelp] = useState(false);
@@ -1164,6 +1196,8 @@ function App() {
                   requirement: it.requirement,
                   category: it.category || "General",
                   status: "comply",
+                  page: it.page,
+                  source: pdfFile?.name,
                 }),
               ),
             );
@@ -1219,6 +1253,8 @@ function App() {
                   requirement: it.requirement,
                   category: it.category || "General",
                   status: "comply",
+                  page: it.page,
+                  source: pdfFile?.name,
                 }),
               );
               setRows(mapped);
@@ -1269,6 +1305,8 @@ function App() {
                   requirement: it.requirement,
                   category: it.category || "General",
                   status: "comply",
+                  page: it.page,
+                  source: pdfFile?.name,
                 }),
               );
               setRows(mapped);
@@ -1317,6 +1355,8 @@ function App() {
                   requirement: it.requirement,
                   category: it.category || "General",
                   status: "comply",
+                  page: it.page,
+                  source: pdfFile?.name,
                 }),
               );
               setRows(mapped);
@@ -1516,7 +1556,7 @@ function App() {
             setLoadPct(95);
             setLoadMsg("Validating...");
             setLoadSub("");
-            const mapped = validateAndMap(parsed, showTr);
+            const mapped = validateAndMap(parsed, showTr, pdfFile?.name);
             setRows(mapped);
             setLoadPct(100);
             const warned = mapped.filter((r) => r._warn).length;
@@ -3186,6 +3226,12 @@ function App() {
                           </th>
                           <th className="c-no" scope="col">#</th>
                           <th className="c-ref" scope="col">Ref.</th>
+                          {showPage && (
+                            <th className="c-page" scope="col">Page</th>
+                          )}
+                          {showSource && (
+                            <th className="c-src" scope="col">Source</th>
+                          )}
                           <th className="c-req" scope="col">
                             Requirement / Specification
                             <span
@@ -3215,6 +3261,8 @@ function App() {
                             index={i}
                             showTr={showTr}
                             showCat={showCat}
+                            showPage={showPage}
+                            showSource={showSource}
                             selectedRow={selectedRow}
                             setSelectedRow={setSelectedRow}
                             upd={upd}
