@@ -110,15 +110,40 @@ export function stripMarkdown(line: string, allowBulletRewrite: boolean): string
 }
 
 /**
- * Clean a whole OCR response.
+ * Clean one OCR response.
+ *
+ * `allowBulletRewrite`, if given, OVERRIDES the text's own evidence — pass the
+ * result of {@link poolMarkdownEvidence} across every page of the document
+ * this text came from. Omit it only when `text` genuinely is the whole
+ * document (tests, or a single-call engine); every multi-page caller MUST
+ * pool first.
+ *
+ * WHY THIS MATTERS: found live, 2026-08-21, on a re-extraction of the same
+ * 24-page TOR that motivated this file. `ocrPDFTyphoon` calls Typhoon once per
+ * PAGE and used to run this function on each page's text in isolation — so
+ * "the document proves Markdown mode" was actually only ever "this one page
+ * does". A page carrying nothing but a numbered list wrapped in `*` bullets,
+ * with no `####` heading of its own, never tripped the gate, and its
+ * asterisks — and the clause references behind them — were left untouched.
+ * The row directly above it, from the same OCR run, had already lost its `*`
+ * to a heading on ITS page. Evidence has to be pooled across the whole
+ * extraction for the design in {@link stripMarkdown} to mean what it claims.
  *
  * Line count is preserved exactly — the row splitter downstream is line-based,
  * and dropping or adding a line here would silently change the matrix.
  */
-export function cleanModelMarkdown(text: string): string {
-  const allowBulletRewrite = looksLikeMarkdown(text);
+export function cleanModelMarkdown(text: string, allowBulletRewrite?: boolean): string {
+  const allow = allowBulletRewrite ?? looksLikeMarkdown(text);
   return text
     .split("\n")
-    .map((l) => stripMarkdown(l, allowBulletRewrite))
+    .map((l) => stripMarkdown(l, allow))
     .join("\n");
 }
+
+/**
+ * Whether ANY page of a multi-page OCR run shows Markdown — the flag every
+ * caller with more than one page must compute and pass to every
+ * {@link cleanModelMarkdown} call for that document.
+ */
+export const poolMarkdownEvidence = (pageTexts: readonly string[]): boolean =>
+  pageTexts.some((t) => looksLikeMarkdown(t));

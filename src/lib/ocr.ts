@@ -2,7 +2,7 @@ import { createWorker } from "tesseract.js";
 import { pdfjsLib, rasterizePage } from "./pdf";
 import { fetchWithRetry, apiErrorMessage } from "./net";
 import { extractTyphoonText } from "./typhoon";
-import { cleanModelMarkdown } from "./markdown";
+import { cleanModelMarkdown, poolMarkdownEvidence } from "./markdown";
 import { pageTextFromOcr } from "./ocrlines";
 import type { OcrProgress } from "./types";
 import { TYPHOON_MODEL } from "./models";
@@ -89,7 +89,11 @@ export async function ocrPDFTyphoon(
   const ab = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
   const numPages = pdf.numPages;
-  const texts: string[] = [];
+  // Raw per-page text, cleaned only after every page is in — see
+  // cleanModelMarkdown's doc comment for why this cannot be cleaned as it
+  // arrives: the Markdown-evidence gate has to see the whole document, not
+  // one page in isolation.
+  const rawTexts: string[] = [];
   for (let p = 1; p <= numPages; p++) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     onProgress && onProgress(p, numPages);
@@ -128,12 +132,17 @@ export async function ocrPDFTyphoon(
     // typhoon-ocr wraps its result in {"natural_text": "...\n..."} — unwrap it
     // so the structurer sees real newlines and splits into rows (bug: one giant
     // row of literal \n symbols otherwise).
-    // Strip any Markdown the model added anyway. The prompt asks for plain
-    // text, but a prompt is a request: heading markers used to hide the clause
-    // number underneath them, costing 24 refs on a real 24-page TOR.
-    texts.push(cleanModelMarkdown(extractTyphoonText(txt)));
+    rawTexts.push(extractTyphoonText(txt));
   }
-  return texts.join(PAGE_BREAK);
+  // Strip any Markdown the model added anyway, now that every page is in. The
+  // prompt asks for plain text, but a prompt is a request: heading markers
+  // used to hide the clause number underneath them, and the evidence gate
+  // must see the whole document — a page with nothing but bullets and no
+  // heading of its own would otherwise never trip it.
+  const allowBulletRewrite = poolMarkdownEvidence(rawTexts);
+  return rawTexts
+    .map((t) => cleanModelMarkdown(t, allowBulletRewrite))
+    .join(PAGE_BREAK);
 }
 
 // Google Cloud Vision — free-tier OCR (1,000 pages/mo) with good Thai, via the
@@ -214,10 +223,12 @@ export async function ocrPageWithGemini(
     throw new Error(e?.error?.message || `Gemini Vision API ${res.status}`);
   }
   const data = await res.json();
-  // Same Markdown guard as the Typhoon path — this is a language model too.
-  // Google Vision (ocrPDFVision) is deliberately NOT wrapped: it is an OCR API,
-  // not a model, and returns plain text by construction.
-  return cleanModelMarkdown(
-    data.candidates?.[0]?.content?.parts?.[0]?.text || "",
-  );
+  // Returns RAW text — deliberately not cleaned here. This is a language
+  // model, and its output does need the same Markdown guard as Typhoon
+  // (Google Vision / ocrPDFVision is the one genuinely NOT wrapped, since it
+  // is an OCR API rather than a model). But cleaning has to happen after the
+  // caller's page loop, with evidence pooled across every page — see
+  // cleanModelMarkdown's doc comment. Cleaning one page in isolation here is
+  // exactly the bug that shipped and was then found on a real document.
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
 }

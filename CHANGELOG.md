@@ -6,6 +6,12 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 ## [Unreleased]
 
 ### Fixed
+- **The Markdown fix now applies to the whole document, not just one page at a time.**
+  A page consisting only of a bulleted list, with no heading on that page, could still show
+  stray asterisks and a placeholder reference after the earlier fix. It now checks every page
+  before deciding, so one heading anywhere in the document is enough.
+
+### Fixed
 - **Clause references are no longer lost, and stray #, * and ** no longer appear in requirements.**
   The Thai OCR engine was being asked to return Markdown, and its formatting ended up inside the
   requirement text — and in the exported Excel. Worse, a heading marker sat in front of the clause

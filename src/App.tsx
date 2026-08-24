@@ -39,7 +39,7 @@ import {
 } from "./lib/models";
 import { fetchWithRetry, apiErrorMessage } from "./lib/net";
 import { createEtaTracker, TESSERACT_MS_PER_PAGE } from "./lib/eta";
-import { cleanModelMarkdown } from "./lib/markdown";
+import { cleanModelMarkdown, poolMarkdownEvidence } from "./lib/markdown";
 import {
   MEDIA_COMPACT,
   MEDIA_PHONE,
@@ -1378,9 +1378,17 @@ function App() {
                     geminiModel,
                     signal,
                   );
-                  texts.push(txt);
+                  texts.push(txt); // raw — Markdown evidence pooled below
                 }
-                ocrText = texts.join("\n\n--- PAGE BREAK ---\n\n");
+                // Cleaned only after every page is in, so a page of nothing
+                // but bullets (no heading of its own) still gets the benefit
+                // of a heading seen on another page of the same document.
+                {
+                  const allowBulletRewrite = poolMarkdownEvidence(texts);
+                  ocrText = texts
+                    .map((t) => cleanModelMarkdown(t, allowBulletRewrite))
+                    .join("\n\n--- PAGE BREAK ---\n\n");
+                }
               } else if (ocrEngine === "claude") {
                 setLoadMsg("OCR via Claude Vision...");
                 setLoadSub("Reading pages with Claude — routed via proxy");
@@ -1432,13 +1440,18 @@ function App() {
                     );
                   }
                   const data = await res.json();
+                  // Raw — Markdown evidence pooled across all pages below,
+                  // same reasoning as the Gemini Vision branch above.
                   texts.push(
-                    cleanModelMarkdown(
-                      data.content?.find((b) => b.type === "text")?.text || "",
-                    ),
+                    data.content?.find((b) => b.type === "text")?.text || "",
                   );
                 }
-                ocrText = texts.join("\n\n--- PAGE BREAK ---\n\n");
+                {
+                  const allowBulletRewrite = poolMarkdownEvidence(texts);
+                  ocrText = texts
+                    .map((t) => cleanModelMarkdown(t, allowBulletRewrite))
+                    .join("\n\n--- PAGE BREAK ---\n\n");
+                }
               } else if (ocrEngine === "typhoon") {
                 setLoadMsg("OCR via Typhoon (Thai)...");
                 setLoadSub("Reading pages with Typhoon — via proxy");

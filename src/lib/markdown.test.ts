@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { looksLikeMarkdown, stripMarkdown, cleanModelMarkdown } from "./markdown";
+import {
+  looksLikeMarkdown,
+  stripMarkdown,
+  cleanModelMarkdown,
+  poolMarkdownEvidence,
+} from "./markdown";
 import { matchClauseRef } from "./clauseref";
 
 describe("looksLikeMarkdown", () => {
@@ -151,5 +156,50 @@ describe("backslash escapes", () => {
     const raw = "๓" + BS + ".๑ รายการก่อสร้าง";
     expect(matchClauseRef(raw)).toBeNull();
     expect(matchClauseRef(cleanModelMarkdown(raw))).toBe("๓.๑");
+  });
+});
+
+describe("evidence pooling across a multi-page document", () => {
+  const BS = String.fromCharCode(92);
+
+  it("REPRODUCES the live bug: per-page evidence misses a bullet-only page", () => {
+    // What the engineer actually saw on a re-extraction: "๓.๒ …" with no
+    // marker (that page had a heading elsewhere), immediately followed by
+    // "* ส่วนประกอบ…" rows that STAYED starred. Two Typhoon pages, joined:
+    // page A carries a heading, page B carries only bullets and no heading of
+    // its own. Cleaning each in isolation — the bug as it shipped — leaves
+    // page B's asterisks untouched even though the same document proves the
+    // model was in Markdown mode.
+    const pageA = "#### ๓.๑ งานโครงสร้าง";
+    const pageB = "* ส่วนประกอบขึ้นส่วนทุกชิ้น จะต้องผลิตโดยใช้เครื่องจักร";
+
+    const perPageCleaned = [cleanModelMarkdown(pageA), cleanModelMarkdown(pageB)];
+    expect(perPageCleaned[1]).toBe(pageB); // the bug: page B is untouched
+
+    const allowBulletRewrite = poolMarkdownEvidence([pageA, pageB]);
+    const pooledCleaned = [pageA, pageB].map((t) => cleanModelMarkdown(t, allowBulletRewrite));
+    expect(pooledCleaned[1]).toBe("ส่วนประกอบขึ้นส่วนทุกชิ้น จะต้องผลิตโดยใช้เครื่องจักร");
+  });
+
+  it("poolMarkdownEvidence is true if ANY page shows Markdown", () => {
+    expect(poolMarkdownEvidence(["plain text", "#### heading", "plain"])).toBe(true);
+    expect(poolMarkdownEvidence(["plain text", "still plain"])).toBe(false);
+  });
+
+  it("an explicit allowBulletRewrite overrides the text's own (lack of) evidence", () => {
+    // This is what makes pooling possible: cleanModelMarkdown must trust an
+    // externally supplied verdict rather than only ever judging itself.
+    const bulletOnly = "* หนึ่ง";
+    expect(cleanModelMarkdown(bulletOnly)).toBe(bulletOnly); // no override: unproven, untouched
+    expect(cleanModelMarkdown(bulletOnly, true)).toBe("หนึ่ง"); // pooled evidence says yes
+    expect(cleanModelMarkdown("#### heading", false)).toBe("heading"); // headings are ungated regardless
+  });
+
+  it(BS + "- is never gated, so a bullet-only page still loses its escape", () => {
+    // Backslash-escapes need no pooling — they are proof on their own, and the
+    // rule that uses them (unescaping) is unconditional. Confirms pooling was
+    // only ever needed for the one ambiguous rule (bullets).
+    const page = BS + "- รายการ";
+    expect(cleanModelMarkdown(page)).toBe("- รายการ");
   });
 });

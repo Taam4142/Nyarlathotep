@@ -512,6 +512,29 @@ evidence for the whole design: `*` is the model’s formatting, `-` is transcrip
 also why the dash count rises from 145 to 150 after cleaning rather than staying flat —
 five real dashes had been masked.
 
+### Evidence pooling — the bullet fix did not survive contact with the real page loop
+
+Found by the engineer on a re-extraction of the same document. Rows still read `* ส่วนประกอบ…`
+with a placeholder ref, even after the `*` fix shipped.
+
+The bug: `cleanModelMarkdown` was called **once per Typhoon API response**, and Typhoon is
+called **once per page**. So "the document proves Markdown mode" was actually only ever "this
+one page does." A page carrying nothing but a bulleted list, with no `####` heading of its
+own, never tripped the gate — even though an adjacent page, from the same OCR run, had.
+
+`cleanModelMarkdown` now takes an optional `allowBulletRewrite` override; every multi-page
+caller (Typhoon, Gemini Vision, Claude Vision) collects every page’s raw text first, decides
+`poolMarkdownEvidence` once across the whole document, then cleans each page with that shared
+verdict. Google Vision is unaffected — it was never wrapped, being an OCR API rather than a
+model.
+
+**Measured the gap this closes**, comparing the real 503-row extraction at its worst case
+(every row cleaned in total isolation) against pooled evidence: **63 refs recovered unpooled,
+70 pooled**. Production sits between the two — most pages happen to carry a heading somewhere,
+so most got the benefit anyway, which is exactly why this shipped once before it was caught.
+
+---
+
 ### A third marker: backslash escapes
 
 15 rows arrived as `\- text` — a Markdown **escaped hyphen**. The model transcribed the
