@@ -42,13 +42,29 @@ export const looksLikeMarkdown = (text: string): boolean =>
  *     the marker is what lets the clause reference underneath be found again.
  *  2. `**bold**` — unwrapped, text kept. Paired double asterisks are Markdown;
  *     Thai typography has no equivalent.
- *  3. `^* ` — a bullet. **This one is genuinely ambiguous**, which is why it is
- *     gated on `allowBulletRewrite`. A leading asterisk could be a real footnote
- *     or emphasis marker in the source, and rewriting one that IS real would
- *     corrupt a contractual requirement. It is only rewritten when the same
- *     document proves the model was emitting Markdown, and then to `- `, which
- *     is how these documents write bullets natively — so the line stays a list
- *     item and the wrapped-line guards keep recognising it.
+ *  3. `^* ` — removed entirely, and gated on `allowBulletRewrite`.
+ *
+ *     This was first written to rewrite `* ` to `- `, on the reasoning that a
+ *     dash is how these documents write bullets natively. **That was wrong, and
+ *     checking the source is what showed it.** The source page was rendered and
+ *     read: a numbered list appears as
+ *
+ *         ๑. ปริมาณงาน
+ *             ๑.๑ ก่อสร้างบ่อสูบน้ำ …
+ *
+ *     with **no marker of any kind** — just indentation. Typhoon invented the
+ *     bullet. Rewriting it to a dash therefore replaced one invented character
+ *     with another, and left `- ๑.๑ …`, where the marker still hid the clause
+ *     reference from `matchClauseRef` exactly as `####` had.
+ *
+ *     Removing it restores the source and recovers the reference in one step.
+ *
+ *     The residual uncertainty is stated rather than hidden: it is *proven* that
+ *     the marker is invented before a clause number, and only *inferred* for
+ *     plain bulleted text — the inference being that the same response used `-`
+ *     for 145 lines and `*` for 62, so the two are not transcribing the same
+ *     glyph. The evidence gate keeps this confined to responses that demonstrably
+ *     contain Markdown.
  *
  * A leading `- ` is NEVER touched: real TORs use dash bullets, and 145 rows of
  * the measured document did.
@@ -67,8 +83,8 @@ export function stripMarkdown(line: string, allowBulletRewrite: boolean): string
     out = out.replace(/\*\*([^*\n]+)\*\*/g, "$1");
   } while (out !== prev);
 
-  // 3. Bullet marker — the ambiguous one, gated on document-level evidence.
-  if (allowBulletRewrite) out = out.replace(/^(\s*)\*[ \t]+/, "$1- ");
+  // 3. Bullet marker — REMOVED, not rewritten. Gated on document-level evidence.
+  if (allowBulletRewrite) out = out.replace(/^(\s*)\*[ \t]+/, "$1");
 
   return out;
 }

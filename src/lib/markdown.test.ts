@@ -39,8 +39,17 @@ describe("stripMarkdown", () => {
     expect(stripMarkdown(line, false)).toBe(line);
   });
 
-  it("rewrites an asterisk bullet to a dash when allowed", () => {
-    expect(stripMarkdown("* ส่วนประกอบแต่ละชิ้น", true)).toBe("- ส่วนประกอบแต่ละชิ้น");
+  it("REMOVES an asterisk bullet when allowed, rather than rewriting it", () => {
+    // Rewriting to "- " was the first attempt and was wrong: the source has no
+    // marker at all (verified by rendering the page), so a dash is just a
+    // different invented character — and it still hid the clause reference.
+    expect(stripMarkdown("* ส่วนประกอบแต่ละชิ้น", true)).toBe("ส่วนประกอบแต่ละชิ้น");
+  });
+
+  it("recovers a clause ref that a bullet marker was hiding", () => {
+    // The case the engineer spotted: "* ๑.๑ ก่อสร้าง…" showed as CL-003 because
+    // matchClauseRef needs the number to start the line.
+    expect(stripMarkdown("*   ๑.๑ ก่อสร้างบ่อสูบน้ำ", true)).toBe("๑.๑ ก่อสร้างบ่อสูบน้ำ");
   });
 
   it("leaves a stray or mid-line asterisk alone", () => {
@@ -73,10 +82,30 @@ describe("cleanModelMarkdown", () => {
     expect(cleanModelMarkdown(raw).split("\n")).toHaveLength(5);
   });
 
-  it("applies the bullet rewrite across a document that proves Markdown mode", () => {
+  it("strips bullets across a document that proves Markdown mode", () => {
     // One heading anywhere is enough to explain every asterisk in the response.
     const raw = ["#### ๓.๖.๒ ตู้ไฟฟ้า", "* สายไฟฟ้า เฟส A: ใช้สีดำ"].join("\n");
-    expect(cleanModelMarkdown(raw)).toBe(["๓.๖.๒ ตู้ไฟฟ้า", "- สายไฟฟ้า เฟส A: ใช้สีดำ"].join("\n"));
+    expect(cleanModelMarkdown(raw)).toBe(["๓.๖.๒ ตู้ไฟฟ้า", "สายไฟฟ้า เฟส A: ใช้สีดำ"].join("\n"));
+  });
+
+  it("reveals a REAL dash that a Markdown bullet was masking", () => {
+    // The evidence that settles which marker belongs to whom. Five rows of the
+    // real document arrived as "*   - text": Typhoon's bullet in front of the
+    // source's own dash. Stripping the asterisk uncovers the dash rather than
+    // destroying it — `*` is the model's formatting, `-` is transcription.
+    const raw = ["#### ๓.๗ ระบบท่อร้อยสาย", "*   - วัสดุทั้งหมดที่ใช้ต้องเป็นของใหม่"].join("\n");
+    const out = cleanModelMarkdown(raw).split("\n");
+    expect(out[1]).toBe("- วัสดุทั้งหมดที่ใช้ต้องเป็นของใหม่");
+  });
+
+  it("recovers the refs the engineer saw as CL-003 … CL-009", () => {
+    // Typhoon wrapped a genuine numbered list in bullets. Verified against the
+    // rendered source: it reads "๑.๑ ก่อสร้าง…" with no marker at all.
+    const raw = ["## ๑. ปริมาณงาน", "*   ๑.๑ ก่อสร้างบ่อสูบน้ำ ค.ส.ล. จำนวน ๒ แห่ง"].join("\n");
+    const out = cleanModelMarkdown(raw).split("\n");
+    expect(matchClauseRef(out[0])).toBe("๑");
+    expect(matchClauseRef(out[1])).toBe("๑.๑");
+    expect(out[1]).toBe("๑.๑ ก่อสร้างบ่อสูบน้ำ ค.ส.ล. จำนวน ๒ แห่ง");
   });
 
   it("leaves asterisks alone in a document with no other Markdown", () => {

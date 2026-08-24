@@ -491,10 +491,32 @@ document contains `####` or `**bold**`**, which proves the model was in Markdown
 explains every asterisk in that response. A document with no other Markdown keeps its
 asterisks. A leading `-` is never touched — real TORs use dash bullets, and 145 rows here did.
 
+### The bullet rule was wrong at first, and the engineer caught it
+
+It originally rewrote `* ` to `- `, reasoning that a dash is how these documents write
+bullets natively. **That was wrong.** Rendering the source page shows a numbered list as
+
+    ๑. ปริมาณงาน
+        ๑.๑ ก่อสร้างบ่อสูบน้ำ …
+
+with **no marker of any kind** — just indentation. So rewriting swapped one invented
+character for another, and left `- ๑.๑ …`, where the marker still hid the clause reference
+exactly as `####` had. The rule now **removes** the marker, which restores the source and
+recovers the reference in one step.
+
+### What settled which marker belongs to whom
+
+Five rows arrived as `*   - text` — the model’s bullet in front of the source’s own dash.
+Stripping the asterisk **uncovers** the dash rather than destroying it. That is direct
+evidence for the whole design: `*` is the model’s formatting, `-` is transcription. It is
+also why the dash count rises from 145 to 150 after cleaning rather than staying flat —
+five real dashes had been masked.
+
 ### Result on the real document
 
-43 refs recovered · 108 rows changed · **0** headings, asterisk bullets or bold spans left ·
-**207** dash bullets untouched (145 original + 62 converted, the originals intact).
+**70** refs recovered · 108 rows changed · **0** headings, asterisk bullets or bold spans
+left · **0** lines beginning `- <number>` · 150 dash bullets (145 visible before, plus the 5
+that had been masked).
 
 ---
 
