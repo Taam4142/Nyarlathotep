@@ -512,11 +512,29 @@ evidence for the whole design: `*` is the model’s formatting, `-` is transcrip
 also why the dash count rises from 145 to 150 after cleaning rather than staying flat —
 five real dashes had been masked.
 
+### A third marker: backslash escapes
+
+15 rows arrived as `\- text` — a Markdown **escaped hyphen**. The model transcribed the
+source’s own dash bullet and then escaped it so Markdown would not re-read it as a list
+marker. So the dash is the document’s and the backslash is the model’s: only the backslash
+goes.
+
+Unescaping is **not** gated on document evidence, unlike the bullet rule, because Thai prose
+contains no backslashes at all — there is no reading under which one before punctuation is
+content. The uniformity supports it: all 15 were the same escape, in the same position. Had
+backslashes been content, they would vary.
+
+> Worth knowing for the future: Markdown also escapes an ordered-list dot, so `๓\.๑`
+> would **destroy** a clause ref outright rather than truncate it — `matchClauseRef` needs
+> whitespace or end-of-line after the number, and a backslash is neither. None appeared in
+> this document, but the unescape now covers it.
+
 ### Result on the real document
 
 **70** refs recovered · 108 rows changed · **0** headings, asterisk bullets or bold spans
-left · **0** lines beginning `- <number>` · 150 dash bullets (145 visible before, plus the 5
-that had been masked).
+left · **0** backslashes · **0** lines beginning `- <number>` · **165** dash bullets, which is
+exactly 145 originally visible + 5 masked by a `*` + 15 masked by a `\` — every increase
+accounted for by a real dash that had been hidden.
 
 ---
 

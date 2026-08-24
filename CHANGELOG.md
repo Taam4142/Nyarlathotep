@@ -11,7 +11,7 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
   requirement text — and in the exported Excel. Worse, a heading marker sat in front of the clause
   number and hid it, so those rows fell back to placeholder references. On a real 24-page TOR this
   recovers **70** clause references. Dash bullets, which real TORs genuinely use, are left exactly
-  as they are — including five that a stray marker had been hiding.
+  as they are — including twenty that stray formatting had been hiding.
 
 ### Added
 - **Extraction now tells you how long it will take.** Long OCR runs show a remaining-time

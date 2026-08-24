@@ -115,3 +115,41 @@ describe("cleanModelMarkdown", () => {
     expect(cleanModelMarkdown(raw)).toBe(raw);
   });
 });
+
+describe("backslash escapes", () => {
+  const BS = String.fromCharCode(92);
+
+  it("removes the backslash and keeps the dash the source actually has", () => {
+    // Seen on the real document: 15 rows arrived as "\- text". The model
+    // transcribed the source's own dash bullet, then escaped it so Markdown
+    // would not re-read it as a list marker. Only the backslash is the model's.
+    expect(stripMarkdown(BS + "- การแจ้งความเสียหาย", false)).toBe("- การแจ้งความเสียหาย");
+  });
+
+  it("is not gated — Thai prose contains no backslashes at all", () => {
+    // Unlike the bullet rule, this needs no document-level evidence: there is
+    // no reading under which a backslash before punctuation is Thai content.
+    expect(stripMarkdown(BS + "* ห้าม", false)).toBe("* ห้าม");
+    expect(stripMarkdown("๓" + BS + ".๑ งาน", false)).toBe("๓.๑ งาน");
+  });
+
+  it("counts as proof of Markdown mode on its own", () => {
+    expect(looksLikeMarkdown(BS + "- รายการ")).toBe(true);
+  });
+
+  it("leaves a lone backslash before a letter alone", () => {
+    // Only the punctuation Markdown actually escapes is unescaped.
+    expect(stripMarkdown(BS + "n ไม่ใช่", false)).toBe(BS + "n ไม่ใช่");
+  });
+
+  it("recovers a clause ref hidden by an escaped dot", () => {
+    // Markdown escapes "1." as "1\." to stop it becoming an ordered list.
+    // None appeared in the measured document, but the same defect would apply.
+    // It destroys the ref outright rather than truncating it: the pattern
+    // requires whitespace or end-of-line after the number, and a backslash is
+    // neither, so nothing matches at all.
+    const raw = "๓" + BS + ".๑ รายการก่อสร้าง";
+    expect(matchClauseRef(raw)).toBeNull();
+    expect(matchClauseRef(cleanModelMarkdown(raw))).toBe("๓.๑");
+  });
+});

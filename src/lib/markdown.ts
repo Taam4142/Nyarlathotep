@@ -20,8 +20,21 @@
 // request, not a guarantee — vision models emit Markdown out of habit — and
 // because it repairs text extracted before the prompt was fixed.
 
-/** Markdown a Thai TOR cannot plausibly contain: ATX headings and bold spans. */
-const UNAMBIGUOUS = /^#{1,6}\s+|\*\*[^*\n]+\*\*/;
+/**
+ * The punctuation Markdown escapes with a backslash.
+ *
+ * A backslash before one of these is Markdown syntax, not content: Thai prose
+ * does not use backslashes at all. Seen in the wild as `\-` at the start of a
+ * line — the model transcribed the source's own dash bullet, then escaped it so
+ * Markdown would not re-interpret it as a list marker.
+ */
+const MD_ESCAPE = /\\([\\`*_{}[\]()#+\-.!|>~])/g;
+
+/**
+ * Markdown a Thai TOR cannot plausibly contain: ATX headings, bold spans, and
+ * backslash escapes. Any of the three proves the model was formatting.
+ */
+const UNAMBIGUOUS = /^#{1,6}\s+|\*\*[^*\n]+\*\*|\\[\\`*_{}[\]()#+\-.!|>~]/;
 
 /**
  * Whether this text shows a model was formatting as Markdown.
@@ -85,6 +98,13 @@ export function stripMarkdown(line: string, allowBulletRewrite: boolean): string
 
   // 3. Bullet marker — REMOVED, not rewritten. Gated on document-level evidence.
   if (allowBulletRewrite) out = out.replace(/^(\s*)\*[ \t]+/, "$1");
+
+  // 4. Backslash escapes — ungated, like headings and bold, because Thai prose
+  //    contains no backslashes at all. `\- text` becomes `- text`: the dash is
+  //    the SOURCE's (the model was escaping it precisely to preserve it), so
+  //    only the backslash goes. Runs last so it cannot re-expose a marker that
+  //    the earlier rules were meant to remove.
+  out = out.replace(MD_ESCAPE, "$1");
 
   return out;
 }
