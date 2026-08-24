@@ -21,7 +21,8 @@ revertible; none is a prerequisite for using the tool as it stands.
 | **A1** | Broaden `contrast.ts` to inherited-background text | S | Low | Yes | ✅ **Done — 2026-08-21** (`55dc19a`) |
 | **A2** | Decide `SKILL.md`'s fate | S | Low | Yes | ✅ **Done — 2026-08-21** (deleted) |
 | **B** | Scale profile on a long document | M | Low | Yes | ✅ **Done — 2026-08-21** ([`TESTING.md`](TESTING.md) §3f) |
-| **F** | **Rejoin wrapped lines on the OCR path** — measured 28 % more rows than the digital path | M | Med | Yes | **Highest value left** |
+| **F** | Rejoin wrapped lines on the OCR path | M | Med | Yes | ✅ **Already done** — shipped in `75726f1`, verified working 2026-08-21 |
+| **H** | Per-row OCR confidence flag — surface mangled lines instead of hiding them | M | Med | ⚠️ Partly | **Proposed, not started** |
 | **G** | Check the proxy rate limit before a 100-page Typhoon run | S | Low | ⚠️ Needs the dashboard | Open |
 | **C** | F5 leftovers — keyboard cell nav, column reorder | M | Med | ⚠️ Partly | Engineer's call |
 | **D1** | ESLint from scratch + `eslint-plugin-jsx-a11y` | M | Low | Yes | Deferred, reason below |
@@ -96,20 +97,61 @@ user up front so a 7-minute run does not look like a hang.
 
 ---
 
-### F — rejoin wrapped lines on the OCR path *(highest value left)*
+### F — rejoin wrapped lines on the OCR path ✅ *already done*
 
-The scale profile measured it directly: on the **same** 31-page document the OCR path produced
-**617 rows against the digital path's 480** — 28 % more, roughly **137 extra fragments per 31
-pages** for a human to read and merge.
+**This item was wrong.** It was written from the scale profile's headline number — the OCR
+path emitting 28 % more rows than the digital path — and read as "the rejoin is missing". It
+is not: [`ocrlines.ts`](src/lib/ocrlines.ts) shipped in `75726f1`, adapts Tesseract's
+per-line bounding boxes into the `RowCell` shape, and reuses the digital path's
+`joinWrappedRows` rather than growing a second implementation of the same rule.
+`ocrPDFTesseract` already requests `blocks: true` and calls it.
 
-The digital path rejoins wrapped lines from cell geometry ([`tables.ts`](src/lib/tables.ts)).
-OCR has no geometry to rejoin from — **but Tesseract reports per-line bounding boxes and the
-code currently takes only `data.text`**, so the same geometric approach is reachable.
+Verified working 2026-08-21 on a 31-page Thai document: **182 raw Tesseract lines → 145 after
+rejoining, a 20 % reduction.**
 
-This matters more than anything else outstanding because AMR's TORs are **mostly scanned**, so
-this is the path that runs. It is also the riskiest change left: merging two requirements is
-worse than leaving one split, so it needs the same guards the digital path has (clause ref,
-bullet, indentation) plus verification on a real document.
+The residual gap against the digital path is mostly legitimate, which is why chasing it
+further would be wasted effort:
+
+- **Table-of-contents pages do not reduce at all** (page 1: 36 → 36) and *should not* —
+  `3.1 ความเป็นมา`, `3.2 วัตถุประสงค์` are genuinely separate one-line entries.
+- The OCR path also reads page furniture the digital text layer never contains.
+
+*Lesson worth keeping: a roadmap item written from a metric rather than from the code can
+describe work that is already finished. Read the module before planning to build it.*
+
+### H — per-row OCR confidence flag *(proposed; supersedes the idea of filtering garbage)*
+
+Found while verifying F. Tesseract mis-segments Thai tone marks and vowels above the baseline
+as their own text lines, producing rows like
+
+    & aa      บมฒ Sw ข   a      a   a cw  1
+    เซ|    =    =    o =  o wa      บย ข oa
+
+**~14 % of OCR lines on the measured document.** Each becomes a matrix row to delete by hand.
+
+The obvious fix is to drop them on low line confidence, and **measurement says do not**. Over
+198 lines the distributions overlap in both directions:
+
+| | n | confidence |
+| --- | ---: | --- |
+| Low-Thai lines (junk-looking) | 29 | min 37, **max 97** |
+| High-Thai lines (real-looking) | 153 | **min 18**, p05 87, median 94 |
+
+The overlap is not noise, it is meaning. At the top, `96 | 1` and `97 | 2` are legitimate
+page numbers. At the bottom sits this:
+
+    62 | 3.9 วนนนนน๓๓๓ (ศุณิสิมบัติฮิ่น).ถ้าม
+
+That is **a real clause 3.9 that Tesseract mangled** — precisely the row a reviewer most needs
+to see, and precisely what a confidence filter would delete. Low confidence means "read badly"
+at least as often as "not text", and the tool cannot tell which without the human.
+
+So the correct response is the project's own law — *flag for human confirmation, never
+silently fill*, and by extension never silently drop. **Surface a per-row confidence warning**
+rather than filtering. This extends the pattern already in
+[`ocrtrust.ts`](src/lib/ocrtrust.ts), and needs line confidence plumbed from
+`ocrlines.ts` through to `Row` — a real change across types, storage and possibly the
+export, which is why it is proposed rather than started.
 
 ### G — the rate limit and long documents
 
