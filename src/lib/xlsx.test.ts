@@ -140,3 +140,55 @@ describe("matrixToWorkbook — provenance columns", () => {
     expect(cell.font?.bold).toBe(true);
   });
 });
+
+describe("matrixToWorkbook — Page column alignment", () => {
+  const headerRow = (ws: any) => {
+    for (let n = 1; n <= 10; n++) {
+      if (ws.getRow(n).getCell(1).value === "Item No.") return ws.getRow(n);
+    }
+    return null;
+  };
+  const colIndex = (ws: any, label: string) => {
+    let idx = -1;
+    headerRow(ws)?.eachCell((c: any, n: number) => {
+      if (String(c.value) === label) idx = n;
+    });
+    return idx;
+  };
+  const dataRow = (ws: any) => {
+    let found: any = null;
+    ws.eachRow((row: any) => {
+      if (found === null && row.getCell(1).value === 1) found = row;
+    });
+    return found;
+  };
+
+  it("centres the page number, which Excel would otherwise right-align", () => {
+    // It is written as a number so Excel can sort by it, and general alignment
+    // right-aligns numbers — leaving a ragged column under a centred header.
+    const rows = [mkRow({ ref: "๓.๑", requirement: "x", page: 7 })];
+    const ws = matrixToWorkbook({ rows, project: "P", showTr: false, showCat: false }).worksheets[0];
+    const pageCol = colIndex(ws, "Page");
+    expect(pageCol).toBeGreaterThan(0);
+    expect(dataRow(ws).getCell(pageCol).alignment?.horizontal).toBe("center");
+  });
+
+  it("centres the column Excel actually placed Page in, not a hardcoded one", () => {
+    // Guards the literal index in the implementation: if a column is ever added
+    // before Page, this fails rather than silently centring the wrong cell.
+    const rows = [mkRow({ requirement: "x", page: 7, source: "a.pdf" })];
+    const ws = matrixToWorkbook({ rows, project: "P", showTr: true, showCat: true }).worksheets[0];
+    const pageCol = colIndex(ws, "Page");
+    const cell = dataRow(ws).getCell(pageCol);
+    expect(cell.value).toBe(7);
+    expect(cell.alignment?.horizontal).toBe("center");
+  });
+
+  it("leaves the requirement text alone", () => {
+    // Only the page column is centred; prose must stay left-aligned.
+    const rows = [mkRow({ requirement: "ข้อความ", page: 2 })];
+    const ws = matrixToWorkbook({ rows, project: "P", showTr: false, showCat: false }).worksheets[0];
+    const reqCol = colIndex(ws, "Requirement / Specification");
+    expect(dataRow(ws).getCell(reqCol).alignment?.horizontal).toBeUndefined();
+  });
+});

@@ -5,6 +5,10 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 
 ## [Unreleased]
 
+### Fixed
+- **Page numbers are centred in the exported Excel too**, not only on screen. Excel right-aligns
+  numbers by default, which left the column ragged under its centred header.
+
 ### Added
 - **Keyboard review: Alt+↓ / Alt+↑ move to the same field one row away.** Set a status, press
   Alt+↓, set the next — no mouse, and no tabbing through remarks and checkboxes on the way.

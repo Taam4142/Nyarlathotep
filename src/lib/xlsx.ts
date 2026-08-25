@@ -66,6 +66,10 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   if (showFig) widths.push(24);
   widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
   const ncol = widths.length;
+  // Page sits third when present, straight after Item No. and Reference.
+  // Derived here beside the other column maths rather than written as a literal
+  // at the point of use, so the two stay in step if the order ever changes.
+  const pageCol = showPage ? 3 : -1;
   // Item No. + Reference + [Page] + [Source] + Requirement + [Translation] +
   // [Category], then Status.
   const statusCol =
@@ -128,6 +132,11 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
     };
     sc.alignment = { vertical: "top", horizontal: "center" };
     r.getCell(1).alignment = { vertical: "top", horizontal: "center" };
+    // Page is written as a real number so Excel can sort by it, and Excel's
+    // general alignment right-aligns numbers — which left a ragged column
+    // against the centred "Page" header. Centre it explicitly to match.
+    if (pageCol > 0)
+      r.getCell(pageCol).alignment = { vertical: "top", horizontal: "center" };
     // Taller row so the anchored figure (added later) has space to show.
     if (row.image) r.height = 86;
   });
