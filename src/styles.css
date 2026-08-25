@@ -877,6 +877,11 @@
       }
       .c-page {
         width: 56px;
+        /* Centred so a column of 1/12/103 reads as a tidy stack rather than a
+           ragged left edge. Applies to the table layout only — the mobile card
+           layout re-flows this cell inline into the identity strip, where
+           centring would put a gap between "PAGE" and its number. */
+        text-align: center;
       }
       .c-src {
         width: 150px;
