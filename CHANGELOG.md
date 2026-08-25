@@ -5,6 +5,10 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.7.0] — 2026-08-21
+
 ### Fixed
 - **Page numbers are centred in the exported Excel too**, not only on screen. Excel right-aligns
   numbers by default, which left the column ragged under its centred header.
