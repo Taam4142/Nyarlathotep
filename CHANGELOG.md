@@ -6,6 +6,12 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 ## [Unreleased]
 
 ### Added
+- **Keyboard review: Alt+↓ / Alt+↑ move to the same field one row away.** Set a status, press
+  Alt+↓, set the next — no mouse, and no tabbing through remarks and checkboxes on the way.
+  Works from any field, follows the current filter and search, and stops at the first and last
+  row rather than wrapping. Plain arrows still move the cursor inside a field as usual.
+
+### Added
 - **Every requirement now records which page it came from.** A new **Page** column shows the
   source page, on screen and in the exported Excel, so a requirement can be traced back to the
   PDF. It is exact rather than estimated — taken from the page loop, not guessed from the text.

@@ -24,7 +24,7 @@ revertible; none is a prerequisite for using the tool as it stands.
 | **F** | Rejoin wrapped lines on the OCR path | M | Med | Yes | ✅ **Already done** — shipped in `75726f1`, verified working 2026-08-21 |
 | **H** | Per-row OCR confidence flag — surface mangled lines instead of hiding them | M | Med | ⚠️ Partly | **Proposed, not started** |
 | **G** | Check the proxy rate limit before a 100-page Typhoon run | S | Low | ⚠️ Needs the dashboard | Open |
-| **C** | F5 leftovers — keyboard cell nav, column reorder | M | Med | ⚠️ Partly | Engineer's call |
+| **C** | F5 leftovers — ~~keyboard cell nav~~, column reorder | M | Med | ⚠️ Partly | Keyboard nav ✅ **done 2026-08-21**; column reorder open |
 | **D1** | ESLint from scratch + `eslint-plugin-jsx-a11y` | M | Low | Yes | Deferred, reason below |
 | **D2** | `npm audit` — needs breaking major bumps | S | Med | Yes | **Engineer's decision** |
 | **E1** | Screen-reader pass (NVDA / VoiceOver) | — | — | **No — needs you** | Open |

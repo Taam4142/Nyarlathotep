@@ -40,6 +40,7 @@ import {
 import { fetchWithRetry, apiErrorMessage } from "./lib/net";
 import { createEtaTracker, TESSERACT_MS_PER_PAGE } from "./lib/eta";
 import { cleanModelMarkdown, poolMarkdownEvidence } from "./lib/markdown";
+import { isRowNavEvent, nextCellTarget } from "./lib/cellnav";
 import {
   MEDIA_COMPACT,
   MEDIA_PHONE,
@@ -293,6 +294,12 @@ function HelpModal({ open, onClose }) {
               <em>Ctrl+Z</em> / <em>Ctrl+Y</em> reverse edits, bulk changes,
               deletes, reorders, snips, and even “New”. History lasts until you
               reload.
+            </li>
+            <li>
+              <strong>Review row by row</strong> — <em>Alt+↓</em> / <em>Alt+↑</em>{" "}
+              jump to the same field one row down or up, so you can set a status,
+              press <em>Alt+↓</em>, and keep going without reaching for the mouse.
+              Plain arrows still move the cursor inside a field as usual.
             </li>
             <li>
               <strong>Filters &amp; columns</strong> — filter rows by status, and
@@ -1029,6 +1036,33 @@ function App() {
           window.addEventListener("keydown", onKey);
           return () => window.removeEventListener("keydown", onKey);
           // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, []);
+
+        // Alt+Up/Down moves to the same column one row away, so reviewing a long
+        // matrix is set-status → Alt+Down → set-status rather than a mouse trip
+        // or a run of Tabs through remarks and the next row's checkbox.
+        // See lib/cellnav.ts for why Alt and not a plain arrow.
+        useEffect(() => {
+          const onKey = (e) => {
+            const dir = isRowNavEvent(e);
+            if (!dir) return;
+            const target = nextCellTarget(document.activeElement, dir);
+            if (!target) return; // first/last row — stay put rather than wrap
+            e.preventDefault();
+            target.focus();
+            // Put the caret at the end rather than selecting the text: landing
+            // with everything selected means the next keystroke silently
+            // replaces a remark the reviewer meant to add to.
+            if (
+              target instanceof HTMLInputElement ||
+              target instanceof HTMLTextAreaElement
+            ) {
+              const n = target.value.length;
+              target.setSelectionRange(n, n);
+            }
+          };
+          window.addEventListener("keydown", onKey);
+          return () => window.removeEventListener("keydown", onKey);
         }, []);
 
         // Escape closes the figure lightbox (matches HelpModal/SnipModal).
