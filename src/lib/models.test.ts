@@ -51,15 +51,15 @@ describe("engine option registries (tooltips + labels for the pickers)", () => {
     });
   }
 
-  it("EXTRACTION_ENGINES covers exactly the five aiEngine values the UI branches on", () => {
+  it("EXTRACTION_ENGINES covers exactly the six aiEngine values the UI branches on", () => {
     expect(EXTRACTION_ENGINES.map((e) => e.id).sort()).toEqual(
-      ["browser", "claude", "digitaltext", "gemini", "typhoon"].sort(),
+      ["browser", "claude", "digitaltext", "gemini", "openthai", "typhoon"].sort(),
     );
   });
 
-  it("OCR_FEEDERS covers exactly the five ocrEngine values the UI branches on", () => {
+  it("OCR_FEEDERS covers exactly the six ocrEngine values the UI branches on", () => {
     expect(OCR_FEEDERS.map((e) => e.id).sort()).toEqual(
-      ["claude", "gemini", "tesseract", "typhoon", "vision"].sort(),
+      ["claude", "gemini", "openthai", "tesseract", "typhoon", "vision"].sort(),
     );
   });
 });

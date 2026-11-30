@@ -56,6 +56,11 @@ export const EXTRACTION_ENGINES: EngineOption[] = [
     tooltip: "Best free Thai OCR — no key needed from you, handled server-side.",
   },
   {
+    id: "openthai",
+    label: "◈ OpenThai 2.1 — Thai · Paid",
+    tooltip: "iApp's Thai document OCR, billed per page (about 0.049 IC) to the IAPP_API_KEY set in Cloudflare env.",
+  },
+  {
     id: "browser",
     label: "🆓 Browser OCR — No Key",
     tooltip: "Runs entirely in your browser — free, offline. Lower accuracy than the AI engines.",
@@ -86,6 +91,11 @@ export const OCR_FEEDERS: EngineOption[] = [
     id: "typhoon",
     label: "Typhoon (Thai)",
     tooltip: "Best Thai OCR. Free tier via the server-side proxy.",
+  },
+  {
+    id: "openthai",
+    label: "OpenThai 2.1 (iApp)",
+    tooltip: "iApp's Thai document OCR, billed per page. Needs IAPP_API_KEY in Cloudflare env.",
   },
   {
     id: "vision",

@@ -16,6 +16,7 @@ import {
 import {
   ocrPDFTesseract,
   ocrPDFTyphoon,
+  ocrPDFOpenThai,
   ocrPDFVision,
   ocrPageWithGemini,
 } from "./lib/ocr";
@@ -1355,6 +1356,57 @@ function App() {
               return;
             }
 
+            // ===== OPENTHAI MODE: iApp OpenThai 2.1 OCR + heuristic structuring (paid per page) =====
+            if (aiEngine === "openthai") {
+              if (pdfType === "digital" && !forceOcr) {
+                // A digital PDF's own text layer is exact and costs nothing —
+                // don't pay per page to OCR text that is already there.
+                if (await tryDigitalFast("OpenThai")) return;
+              }
+              setLoadMsg("OpenThai 2.1 OCR (Thai)...");
+              setLoadSub("Reading pages with OpenThai — via proxy");
+              setLoadPct(2);
+              const eta = createEtaTracker();
+              const oOcr = await ocrPDFOpenThai(
+                pdfFile,
+                (page, total) => {
+                  setLoadSub(
+                    `OpenThai OCR — page ${page} of ${total}${eta.tick(page, total)}`,
+                  );
+                  setLoadPct(Math.round(((page - 1) / total) * 85) + 5);
+                },
+                signal,
+              );
+              setLoadMsg("Structuring text...");
+              setLoadSub("Splitting into requirement rows");
+              setLoadPct(92);
+              const parsedRows = structureWithoutAI(oOcr);
+              if (parsedRows.length === 0)
+                throw new Error(
+                  "No text could be extracted. Try another engine or check the PDF quality.",
+                );
+              const mapped = parsedRows.map((it) =>
+                mkRow({
+                  ref: it.ref,
+                  requirement: it.requirement,
+                  category: it.category || "General",
+                  status: "comply",
+                  page: it.page,
+                  source: pdfFile?.name,
+                }),
+              );
+              setRows(mapped);
+              setLoadPct(100);
+              setWarning(
+                "OpenThai OCR done. Rows were split heuristically — review the clause boundaries, then adjust. For AI-structured rows, use OpenThai as the OCR feeder with the Claude or Gemini engine.",
+              );
+              setTimeout(() => {
+                setLoading(false);
+                setLoadPct(null);
+              }, 400);
+              return;
+            }
+
             // ===== DIGITAL TEXT MODE: read the PDF's embedded text layer, no AI, no OCR =====
             if (aiEngine === "digitaltext") {
               if (pdfType === "scanned") {
@@ -1537,6 +1589,17 @@ function App() {
                     setLoadSub(
                       `Typhoon OCR — page ${page} of ${total}${eta.tick(page, total)}`,
                     );
+                  },
+                  signal,
+                );
+              } else if (ocrEngine === "openthai") {
+                setLoadMsg("OCR via OpenThai 2.1 (Thai)...");
+                setLoadSub("Reading pages with OpenThai — via proxy");
+                ocrText = await ocrPDFOpenThai(
+                  pdfFile,
+                  (page, total) => {
+                    setLoadPct(Math.round((page / total) * 60));
+                    setLoadSub(`OpenThai OCR — page ${page} of ${total}`);
                   },
                   signal,
                 );
@@ -1799,6 +1862,39 @@ function App() {
                   `Connected ✓ — ${geminiModel} responded: "${reply.trim()}"`,
                 );
               }
+            } else if (aiEngine === "openthai") {
+              // Sends NO page: iApp returns "missing file" (400) and "bad key"
+              // (401) without billing, so this checks the whole route for free.
+              const res = await fetch("/api/openthai", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ probe: true }),
+              });
+              const data = await res.json().catch(() => ({}));
+              const msg = apiErrorMessage(data, `HTTP ${res.status}`);
+              if (res.status === 404) {
+                setTestStatus("fail");
+                setTestMsg(
+                  "Proxy /api/openthai not found. Make sure functions/api/openthai.js is deployed on Cloudflare Pages.",
+                );
+              } else if (res.status === 401 || res.status === 403) {
+                setTestStatus("fail");
+                setTestMsg(
+                  "iApp rejected the API key. Check IAPP_API_KEY in Cloudflare Pages → Settings → Variables, then redeploy.",
+                );
+              } else if (res.status === 500 && /IAPP_API_KEY/.test(msg)) {
+                setTestStatus("fail");
+                setTestMsg(msg + " Add it in Cloudflare Pages → Settings → Variables, then redeploy.");
+              } else if (res.status === 400) {
+                // Expected: the probe deliberately sent no file.
+                setTestStatus("ok");
+                setTestMsg(
+                  "Connected ✓ — the proxy reached iApp and the key was not rejected. No page was sent, so nothing was billed. A real extraction is the final check.",
+                );
+              } else {
+                setTestStatus("fail");
+                setTestMsg(`OpenThai: ${msg}`);
+              }
             } else if (aiEngine === "typhoon") {
               const res = await fetch("/api/typhoon", {
                 method: "POST",
@@ -1899,7 +1995,7 @@ function App() {
             }
           } catch (e) {
             if (e.message === "Failed to fetch") {
-              if (aiEngine === "claude" || aiEngine === "typhoon") {
+              if (aiEngine === "claude" || aiEngine === "typhoon" || aiEngine === "openthai") {
                 setTestStatus("fail");
                 setTestMsg(
                   `Proxy /api/${aiEngine} not reachable. It only works on the deployed Cloudflare Pages site, not when opening the file locally.`,
@@ -2466,6 +2562,58 @@ function App() {
                   </div>
                 )}
 
+                {aiEngine === "openthai" && (
+                  <div className="sb-sec">
+                    <div className="sb-label">OpenThai 2.1 OCR — Thai · Paid</div>
+                    <div
+                      className="key-panel"
+                      style={{
+                        background: "rgba(59,130,246,0.06)",
+                        borderColor: "rgba(59,130,246,0.25)",
+                      }}
+                    >
+                      <div className="key-panel-title" style={{ color: "var(--info)" }}>
+                        ◈ iApp OpenThai 2.1 · via /api/openthai proxy
+                      </div>
+                      <button
+                        className="btn btn-ghost btn-xs"
+                        style={{ width: "100%", justifyContent: "center", marginBottom: 6 }}
+                        onClick={testConnection}
+                        disabled={testStatus === "testing"}
+                      >
+                        {testStatus === "testing" ? "Testing…" : "⚡ Test Connection"}
+                      </button>
+                      {testStatus && testStatus !== "testing" && (
+                        <div
+                          style={{
+                            fontSize: 10,
+                            padding: "6px 8px",
+                            borderRadius: 3,
+                            lineHeight: 1.55,
+                            marginBottom: 5,
+                            background:
+                              testStatus === "ok" ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)",
+                            border: `1px solid ${testStatus === "ok" ? "rgba(34,197,94,0.3)" : "rgba(239,68,68,0.3)"}`,
+                            color: testStatus === "ok" ? "var(--comply)" : "var(--notcomply)",
+                          }}
+                        >
+                          {testMsg}
+                        </div>
+                      )}
+                      <div style={{ fontSize: 9, color: "var(--txt3)", lineHeight: 1.6 }}>
+                        Needs{" "}
+                        <strong style={{ color: "var(--info)" }}>IAPP_API_KEY</strong>{" "}
+                        in Cloudflare Pages env vars — key from{" "}
+                        <strong style={{ color: "var(--info)" }}>iapp.co.th</strong>.{" "}
+                        <strong>Paid per page</strong> (about 0.049 IC on the
+                        plain-text endpoint). Digital PDFs still use their own text
+                        layer for free. Rows are split heuristically — review
+                        boundaries.
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Browser OCR mode — no key needed */}
                 {aiEngine === "browser" && (
                   <div className="sb-sec">
@@ -2808,6 +2956,26 @@ function App() {
                           <strong>1,000 pages/month</strong> (Google Cloud
                           account + card required). Good Thai; a solid backup to
                           Typhoon.
+                        </div>
+                      </div>
+                    )}
+                    {ocrEngine === "openthai" && (
+                      <div
+                        className="key-panel"
+                        style={{
+                          background: "rgba(59,130,246,0.06)",
+                          borderColor: "rgba(59,130,246,0.25)",
+                        }}
+                      >
+                        <div className="key-panel-title" style={{ color: "var(--info)" }}>
+                          ◈ OpenThai 2.1 (iApp) — Thai, paid per page
+                        </div>
+                        <div style={{ fontSize: 9, color: "var(--txt3)", lineHeight: 1.6 }}>
+                          Reads each page via the{" "}
+                          <code style={{ color: "var(--info)" }}>/api/openthai</code>{" "}
+                          proxy. Needs{" "}
+                          <strong style={{ color: "var(--info)" }}>IAPP_API_KEY</strong>{" "}
+                          in Cloudflare env. Billed per page (about 0.049 IC).
                         </div>
                       </div>
                     )}

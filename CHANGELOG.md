@@ -5,7 +5,13 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+- **OpenThai 2.1 (iApp) as an OCR engine.** Pick it from the engine menu like Typhoon, or as the
+  OCR feeder under Claude/Gemini. It reads scanned Thai through a new server-side proxy, so your
+  iApp key never reaches the browser. **It is paid per page** (about 0.049 IC), so a digital PDF
+  still reads its own text layer for free and only scanned pages are sent. Uses iApp's plain-text
+  output rather than Markdown, which is what caused stray `#`, `*` and `\-` in requirements
+  before. **Test Connection** checks the key without spending a page.
 
 ## [0.7.0] — 2026-08-21
 

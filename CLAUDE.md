@@ -92,6 +92,7 @@ tools/fixtures/      Synthetic test PDFs. Own package.json ON PURPOSE — never 
 | --- | --- | --- |
 | **Text PDF (no AI)** | Browser | Digital PDFs. Instant, free, exact. |
 | **Typhoon** | `/api/typhoon` proxy | **Scanned Thai — the default choice.** Thai-tuned. |
+| **OpenThai 2.1** (iApp) | `/api/openthai` proxy | Scanned Thai, **paid per page**. Plain-text endpoint on purpose. **Not yet measured on a real TOR.** |
 | **Browser OCR** (Tesseract) | Browser, offline | No network, or a first look. **Misreads Thai digits.** |
 | **Claude / Gemini / Vision** | Proxy · user key | Structuring fuzzy input; Vision for OCR. |
 
@@ -103,6 +104,10 @@ which are invisible; Typhoon's land on Thai words, which a reader catches.**
 - **API keys are server-side only**, in Cloudflare env vars. Gemini's user key is deliberately
   **not** persisted to localStorage.
 - **Typhoon takes PNG only** — JPEG returns HTTP 400 — and needs whole pages, not crops.
+- **OpenThai uses iApp's plain-TEXT endpoint, never `/markdown`.** Markdown output is what leaked
+  `####`/`*`/`\-` into requirement text and hid 70 clause refs (TESTING.md §3g). It is also a third of
+  the price. It is an OCR engine, not a language model, so its text is *not* run through
+  `cleanModelMarkdown` (R14: don't edit verbatim text without cause). Sent one page per call.
 - **Never call a paid/proxied engine without explicit permission.**
 
 ---

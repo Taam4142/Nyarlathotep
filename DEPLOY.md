@@ -45,6 +45,7 @@ dashboard: **Workers & Pages → your Pages project → Settings → Variables a
 | `ANTHROPIC_API_KEY` | Secret | `console.anthropic.com` (a claude.ai subscription is **not** API credits) |
 | `TYPHOON_API_KEY` | Secret | Free key from `opentyphoon.ai` |
 | `GOOGLE_VISION_API_KEY` | Secret | Google Cloud Vision API key *(only needed for the Google Vision feeder)* |
+| `IAPP_API_KEY` | Secret | iApp API key from `iapp.co.th` → API Keys *(only needed for OpenThai 2.1; shown once at creation — copy it then)*. **Billed per page** (about 0.049 IC on the plain-text endpoint the proxy uses). |
 
 > The **Gemini** key is entered in the UI at runtime (held in React state, cleared on reload) — it is **not**
 > a Cloudflare variable.
@@ -199,6 +200,7 @@ curl -i -X POST https://nyarlathotep-a6o.pages.dev/api/claude \
 | `ANTHROPIC_API_KEY` | Secret var | for Claude engine | Injected into `/api/claude` |
 | `TYPHOON_API_KEY` | Secret var | for Typhoon engine | Injected into `/api/typhoon` |
 | `GOOGLE_VISION_API_KEY` | Secret var | for Vision feeder | Injected into `/api/vision` |
+| `IAPP_API_KEY` | Secret var | for OpenThai 2.1 | Sent as the `apikey` header from `/api/openthai`. The sidebar's **Test Connection** checks it **without billing** — it sends no page, and iApp answers both "missing file" and "bad key" unbilled. |
 | `ALLOWED_ORIGINS` | Plaintext var | **strongly recommended** | Origin allow-list; else open |
 | `RATE_LIMIT` | KV binding | **recommended** | 60 req/min per IP; else no limit |
 | `PROXY_SECRET` | Secret var | optional | Require `x-proxy-token`; niche |

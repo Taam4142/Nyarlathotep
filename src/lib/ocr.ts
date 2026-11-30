@@ -145,6 +145,65 @@ export async function ocrPDFTyphoon(
     .join(PAGE_BREAK);
 }
 
+/**
+ * Page text out of an iApp document-OCR response.
+ *
+ * The plain-text endpoint returns `text` as an ARRAY of strings — one per page
+ * for a multi-page upload. We send one page at a time, so normally there is one
+ * entry, but joining them all means a response that splits a page into several
+ * strings loses nothing. Tolerates a bare string too, in case the shape moves.
+ */
+export function extractOpenThaiText(data: unknown): string {
+  const t = (data as { text?: unknown } | null)?.text;
+  if (Array.isArray(t)) return t.filter((s) => typeof s === "string").join("\n");
+  if (typeof t === "string") return t;
+  return "";
+}
+
+// OpenThai 2.1 (iApp) — Thai document OCR via the /api/openthai proxy, billed
+// per page to the deployment's IAPP_API_KEY (≈0.049 IC/page on the text
+// endpoint).
+//
+// Sent ONE PAGE PER CALL even though iApp accepts a whole PDF: that is what
+// gives every row an exact page number (the PAGE_BREAK markers), lets the
+// progress bar, wait-time estimate and Cancel button work, and keeps each
+// request under the proxy's 8 MB body cap — a real 24-page scanned TOR is
+// 11 MB, which would be refused whole.
+//
+// Scale 2 renders an A4 page at 1190 × 1683 px: above iApp's 1,000 px
+// minimum long side and below the 3,000 px point where it downscales anyway.
+//
+// NOT passed through cleanModelMarkdown: this is an OCR engine on the plain
+// text endpoint, not a language model asked for Markdown, so there is no
+// Markdown to remove — and R14 says not to edit verbatim text without cause.
+export async function ocrPDFOpenThai(
+  file: File,
+  onProgress?: (page: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<string> {
+  const ab = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+  const numPages = pdf.numPages;
+  const texts: string[] = [];
+  for (let p = 1; p <= numPages; p++) {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    onProgress && onProgress(p, numPages);
+    const b64 = await rasterizePage(pdf, p);
+    const res = await fetchWithRetry("/api/openthai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal,
+      body: JSON.stringify({ image: b64 }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(apiErrorMessage(data, `OpenThai OCR API ${res.status}`));
+    }
+    texts.push(extractOpenThaiText(data));
+  }
+  return texts.join(PAGE_BREAK);
+}
+
 // Google Cloud Vision — free-tier OCR (1,000 pages/mo) with good Thai, via the
 // /api/vision proxy (GOOGLE_VISION_API_KEY stays server-side). DOCUMENT_TEXT_DETECTION.
 export async function ocrPDFVision(
