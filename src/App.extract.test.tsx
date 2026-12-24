@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import "@testing-library/jest-dom/vitest";
+import App from "./App";
+
+// Choosing a PDF and extracting it. Only the PDF itself is replaced, because
+// jsdom cannot run pdf.js: each test says what the text layer holds, and
+// everything after that is the real app.
+const pdf = vi.hoisted(() => ({ type: "digital", text: "" }));
+vi.mock("./lib/pdf", async (original) => ({
+  ...(await original<typeof import("./lib/pdf")>()),
+  detectPDFType: async () => pdf.type,
+  extractDigitalText: async () => pdf.text,
+}));
+
+type User = ReturnType<typeof userEvent.setup>;
+const remarks = () => screen.getAllByLabelText<HTMLTextAreaElement>("Remarks");
+const extractButton = () => screen.getByRole("button", { name: /Extract Requirements/ });
+
+async function load(user: User, name = "tor.pdf") {
+  const file = new File(["x"], name, { type: "application/pdf" });
+  await user.upload(screen.getByLabelText("Choose a PDF file"), file);
+  await waitFor(() => expect(extractButton()).toBeEnabled());
+}
+// The progress overlay, with its Cancel button, stays 400 ms after the rows.
+const finished = () =>
+  waitFor(() => expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument(), {
+    timeout: 3000,
+  });
+
+beforeEach(() => {
+  localStorage.clear();
+  pdf.type = "digital";
+  pdf.text = "1.1 ตู้ควบคุมต้องเป็นแบบติดผนัง\n1.2 สายไฟต้องได้มาตรฐาน มอก.";
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("choosing a PDF and extracting it", () => {
+  it("keeps the rows when a PDF is chosen or removed", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await load(user);
+    await user.click(extractButton());
+    await finished();
+    await user.type(remarks()[0], "my work");
+
+    await user.click(screen.getByRole("button", { name: "Remove this file" }));
+    expect(remarks()[0]).toHaveValue("my work");
+    await load(user, "tor-again.pdf");
+    expect(remarks()[0]).toHaveValue("my work");
+  });
+});

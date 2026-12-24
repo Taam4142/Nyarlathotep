@@ -1141,14 +1141,14 @@ function App() {
             setError("Please select a PDF file.");
             return;
           }
+          // The rows stay: only Extract replaces them. The PDF is not saved with the
+          // matrix, so after a refresh it has to be chosen again (for Snip), and that
+          // used to delete every row without a question and without an Undo.
           setPdfFile(file);
-          setRows([]);
           setError(null);
           setWarning(null);
           setInfo(null);
           setOcrFallback(null);
-          setSelectedIds(new Set());
-          setQuery("");
           setPdfType(null);
           setLoading(true);
           setLoadMsg("Detecting PDF type...");
@@ -2446,10 +2446,11 @@ function App() {
                         <span className="file-name">{pdfFile.name}</span>
                         <button
                           className="file-clear"
+                          aria-label="Remove this file"
+                          title="Remove this file. The rows stay."
                           onClick={() => {
                             setPdfFile(null);
                             setPdfType(null);
-                            setRows([]);
                             setError(null);
                             setWarning(null);
                             setInfo(null);
