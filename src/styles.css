@@ -2054,6 +2054,14 @@
           padding: 8px 10px;
           font-size: 12px;
           line-height: 1.4;
+          flex-wrap: wrap;
+        }
+        /* The button goes below the text. Beside it, the text had 119px. */
+        .alert-body {
+          flex: 1 1 calc(100% - 70px);
+        }
+        .alert-action {
+          margin-left: 24px;
         }
         .bottom-bar {
           padding: 6px 12px;
@@ -2173,6 +2181,19 @@
         .table-area td.c-page .td-p,
         .table-area td.c-src .td-p {
           display: inline;
+          padding: 0;
+        }
+        /* The padding of a table cell. In a card it pushed + and × onto a line of
+           their own and made the card 407px high; it is 281px now. */
+        .table-area td.c-del .td-p {
+          padding: 0;
+        }
+        .table-area td.c-req .td-p,
+        .table-area td.c-tr .td-p,
+        .table-area td.c-cat .td-p,
+        .table-area td.c-sts .td-p,
+        .table-area td.c-rem .td-p {
+          padding: 4px 0;
         }
         /* On a phone the filename would push the identity strip onto extra
            lines; cap it and let the title attribute carry the full name. */
