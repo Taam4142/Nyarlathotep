@@ -58,9 +58,5 @@ export interface Extraction {
  */
 export type PageProgress = (page: number, total: number, waitMs?: number) => void;
 
-/** OCR progress callback: (currentPage, totalPages, percentWithinPage?). */
-export type OcrProgress = (
-  page: number | null,
-  total: number | null,
-  pct?: number,
-) => void;
+/** Progress of the browser OCR. `pct` is the part of this page, 0 = it starts now. */
+export type OcrProgress = (page: number, total: number, pct: number) => void;

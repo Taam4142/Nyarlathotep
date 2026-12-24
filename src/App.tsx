@@ -1301,6 +1301,17 @@ function App() {
             };
           };
 
+          // Browser OCR reports every few percent of a page.
+          const browserProgress = (share) => {
+            const eta = createEtaTracker(TESSERACT_MS_PER_PAGE);
+            let left = "";
+            return (page, total, pct) => {
+              if (pct === 0) left = eta.tick(page, total);
+              setLoadPct(Math.round(((page - 1 + pct / 100) / total) * share) + 5);
+              setLoadSub(`Page ${page} of ${total}${pct ? ` · ${pct}%` : ""}${left}`);
+            };
+          };
+
           // The finished rows, as ONE step of Undo. The state before comes from
           // undoRef and not from this closure, which is as old as the click.
           const putRows = (mapped) => {
@@ -1409,19 +1420,9 @@ function App() {
                 "First run downloads the Thai language pack (~15MB, cached after)",
               );
               setLoadPct(2);
-              const eta = createEtaTracker(TESSERACT_MS_PER_PAGE);
               const ocrText = await ocrPDFTesseract(
                 pdfFile,
-                (page, total, pct) => {
-                  if (page && total) {
-                    setLoadSub(
-                      `OCR page ${page} of ${total}${eta.tick(page, total)}`,
-                    );
-                    setLoadPct(Math.round(((page - 1) / total) * 85) + 5);
-                  } else if (pct != null) {
-                    setLoadSub(`Recognizing text — ${pct}%`);
-                  }
-                },
+                browserProgress(85),
                 signal,
                 pages,
               );
@@ -1607,19 +1608,9 @@ function App() {
                 setLoadSub(
                   "First run downloads Thai language pack (~15MB, cached)",
                 );
-                const eta = createEtaTracker(TESSERACT_MS_PER_PAGE);
                 ocrText = await ocrPDFTesseract(
                   pdfFile,
-                  (page, total, pct) => {
-                    if (page && total) {
-                      setLoadSub(
-                        `OCR page ${page} of ${total}${eta.tick(page, total)}`,
-                      );
-                      setLoadPct(Math.round(((page - 1) / total) * 55) + 5);
-                    } else if (pct != null) {
-                      setLoadSub(`Recognizing — ${pct}%`);
-                    }
-                  },
+                  browserProgress(55),
                   signal,
                   pages,
                 );

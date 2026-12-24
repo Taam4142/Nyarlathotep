@@ -68,29 +68,43 @@ export async function ocrPDFTesseract(
   const ab = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
   const total = pdf.numPages;
+  let current = 1;
   const worker = await getTessWorker((m) => {
     if (m.status === "recognizing text" && onProgress)
-      onProgress(null, null, Math.round(m.progress * 100));
+      onProgress(current, total, Math.max(1, Math.round(m.progress * 100)));
   });
+  // The worker cannot stop in the middle of a page, and a page takes seconds. So
+  // a cancel does not wait for it: the `finally` below ends the worker at once.
+  const cancelled = new Promise<never>((_, reject) => {
+    signal?.addEventListener(
+      "abort",
+      () => reject(new DOMException("Aborted", "AbortError")),
+      { once: true },
+    );
+  });
+  cancelled.catch(() => {}); // it may fire when nobody is waiting for it
   try {
     const texts: string[] = [];
     for (let p = 1; p <= total; p++) {
-      // Worker OCR can't be aborted mid-page, but stop before the next one.
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       const known = done[p - 1];
       if (known !== undefined) {
         texts.push(known);
         continue;
       }
+      current = p;
       onProgress && onProgress(p, total, 0);
       const b64 = await rasterizePage(pdf, p, 3); // higher scale = better Thai accuracy
       // `blocks` carries the per-line bounding boxes, and tesseract.js omits
       // it unless asked. They are what lets a requirement wrapped across
       // several lines be rejoined into one row instead of several fragments.
-      const { data } = await worker.recognize("data:image/png;base64," + b64, {}, {
-        blocks: true,
-        text: true,
-      });
+      const { data } = await Promise.race([
+        worker.recognize("data:image/png;base64," + b64, {}, {
+          blocks: true,
+          text: true,
+        }),
+        cancelled,
+      ]);
       texts.push((done[p - 1] = pageTextFromOcr(data)));
     }
     return texts.join(PAGE_BREAK);
