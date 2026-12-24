@@ -880,7 +880,8 @@ function App() {
         const showSource = distinctSources.size > 1;
         const [selectedRow, setSelectedRow] = useState(null);
         // Rows that stay on the screen although the filter or the search does not
-        // match them, until the filter or the search changes.
+        // match them (new ones, and ones that were just changed), until the filter
+        // or the search changes.
         const [keep, setKeep] = useState(() => new Set());
         useEffect(() => setKeep((k) => (k.size ? new Set() : k)), [filter, query]);
         // A row that the filter or the search hides must not stay selected: the
@@ -976,6 +977,9 @@ function App() {
             pushUndo();
             lastEditKey.current = key;
           }
+          // Under a filter, a changed row used to vanish while the cursor was in it.
+          if (filter !== "all" || query.trim())
+            setKeep((k) => (k.has(id) ? k : new Set(k).add(id)));
           setRows((r) =>
             r.map((row) => (row.id === id ? { ...row, [f]: v } : row)),
           );
@@ -2216,6 +2220,9 @@ function App() {
             out = out.filter((r) => matchesQuery(r, query) || keep.has(r.id));
           return out;
         }, [rows, filter, query, keep]);
+        // A row keeps its number under a filter: its place in the matrix, which is
+        // also its "Item No." in Excel.
+        const rowNo = useMemo(() => new Map(rows.map((r, i) => [r.id, i])), [rows]);
 
         // Near-duplicate requirement rows (by normalized text), for flagging.
         const dupIds = useMemo(() => findDuplicateIds(rows), [rows]);
@@ -3653,11 +3660,11 @@ function App() {
                         </tr>
                       </thead>
                       <tbody role="rowgroup">
-                        {filtered.map((row, i) => (
+                        {filtered.map((row) => (
                           <SortableRow
                             key={row.id}
                             row={row}
-                            index={i}
+                            index={rowNo.get(row.id)}
                             showTr={showTr}
                             showCat={showCat}
                             showPage={showPage}

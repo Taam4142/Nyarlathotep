@@ -375,4 +375,20 @@ describe("App smoke tests", () => {
     await new Promise((r) => setTimeout(r, 600)); // longer than the autosave delay
     expect(localStorage.getItem(STORAGE_KEY)).toBe("saved by the other tab");
   });
+
+  it("under a filter, rows keep their number and a changed row stays", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addRow(user);
+    await addRow(user);
+    await user.selectOptions(screen.getAllByLabelText("Compliance status")[1], "partial");
+    await user.click(screen.getByRole("button", { name: "Partial" }));
+    const numbers = () => [...document.querySelectorAll(".no-num")].map((n) => n.textContent);
+    expect(numbers()).toEqual(["2"]);
+
+    await user.selectOptions(screen.getByLabelText("Compliance status"), "comply");
+    expect(numbers()).toEqual(["2"]); // still here, although it is no longer "Partial"
+    await user.click(screen.getByRole("button", { name: "Not Comply" }));
+    expect(numbers()).toEqual([]);
+  });
 });
