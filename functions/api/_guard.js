@@ -77,15 +77,27 @@ export function json(status, obj, cors) {
   });
 }
 
+// Headers for an answer of the service behind a proxy. Retry-After must go
+// through: without it the browser cannot know how long a rate limit lasts.
+export function answerHeaders(resp, cors) {
+  const wait = resp.headers.get("Retry-After");
+  return {
+    "Content-Type": "application/json",
+    ...(wait ? { "Retry-After": wait } : {}),
+    ...cors,
+  };
+}
+
 function secretOk(request, env) {
   if (!env.PROXY_SECRET) return true; // not configured → no secret required
   return request.headers.get("x-proxy-token") === env.PROXY_SECRET;
 }
 
 // Fixed-window per-IP limiter backed by KV. No-op when RATE_LIMIT is unbound.
+// Returns the seconds to wait, 0 = not limited.
 async function rateLimited(request, env) {
   const kv = env.RATE_LIMIT;
-  if (!kv) return false;
+  if (!kv) return 0;
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const key = `rl:${ip}`;
   const now = Math.floor(Date.now() / 1000);
@@ -103,11 +115,11 @@ async function rateLimited(request, env) {
       /* corrupt entry → treat as fresh window */
     }
   }
-  if (count >= RATE_LIMIT_MAX) return true;
+  if (count >= RATE_LIMIT_MAX) return reset - now;
   await kv.put(key, JSON.stringify({ count: count + 1, reset }), {
     expirationTtl: RATE_LIMIT_WINDOW + 5,
   });
-  return false;
+  return 0;
 }
 
 async function readCappedBody(request) {
@@ -130,9 +142,13 @@ export async function guard(request, env, defaultModels) {
     return { error: json(403, { error: "Origin not allowed" }, cors) };
   if (!secretOk(request, env))
     return { error: json(401, { error: "Unauthorized" }, cors) };
-  if (await rateLimited(request, env))
+  const wait = await rateLimited(request, env);
+  if (wait)
     return {
-      error: json(429, { error: "Rate limit exceeded. Try again shortly." }, cors),
+      error: json(429, { error: "Rate limit exceeded. Try again shortly." }, {
+        ...cors,
+        "Retry-After": String(wait),
+      }),
     };
 
   const { body, tooLarge } = await readCappedBody(request);

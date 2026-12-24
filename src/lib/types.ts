@@ -52,6 +52,12 @@ export interface Extraction {
   cut: boolean;
 }
 
+/**
+ * Progress of an engine that sends one request for each page. `waitMs` is set
+ * when nothing happens because the service asked to wait.
+ */
+export type PageProgress = (page: number, total: number, waitMs?: number) => void;
+
 /** OCR progress callback: (currentPage, totalPages, percentWithinPage?). */
 export type OcrProgress = (
   page: number | null,

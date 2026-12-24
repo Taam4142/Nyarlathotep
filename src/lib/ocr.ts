@@ -4,7 +4,7 @@ import { fetchWithRetry, apiErrorMessage } from "./net";
 import { extractTyphoonText } from "./typhoon";
 import { cleanModelMarkdown, poolMarkdownEvidence } from "./markdown";
 import { pageTextFromOcr } from "./ocrlines";
-import type { OcrProgress } from "./types";
+import type { OcrProgress, PageProgress } from "./types";
 import { TYPHOON_MODEL } from "./models";
 
 // Re-exported so existing `import { TYPHOON_MODEL } from "./ocr"` sites keep working.
@@ -14,6 +14,20 @@ export const TYPHOON_OCR_PROMPT =
   "Below is an image of one page from a Thai/English document (a Terms of Reference). Read it and return the text exactly as it appears — verbatim, preserving Thai text, numbers, units, and the clause numbering/structure. Return PLAIN TEXT only, with the original line breaks. Do NOT add Markdown or any formatting: no #, no *, no ** — a clause number must start its line so nothing precedes it. Do NOT translate, summarize, or add commentary.";
 
 const PAGE_BREAK = "\n\n--- PAGE BREAK ---\n\n";
+
+/**
+ * Pages that an earlier run already read, by index. A run fills this list as it
+ * goes. One that fails on page 20, or is cancelled, then goes on from there: the
+ * 19 pages before it are not read again, and not paid for twice.
+ */
+export type PagesDone = (string | undefined)[];
+
+/**
+ * One request per page meets a limit like "20 per minute" on every long scan.
+ * That is normal, so wait for it (5 x 15 s, or what the service says) instead of
+ * giving up after a few seconds.
+ */
+export const OCR_RETRY = { retries: 5, minWait429Ms: 15_000 };
 
 // Tesseract.js — fully client-side OCR, no API key, Thai+English.
 let _tessWorker: Awaited<ReturnType<typeof createWorker>> | null = null;
@@ -49,6 +63,7 @@ export async function ocrPDFTesseract(
   file: File,
   onProgress?: OcrProgress,
   signal?: AbortSignal,
+  done: PagesDone = [],
 ): Promise<string> {
   const ab = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
@@ -62,6 +77,11 @@ export async function ocrPDFTesseract(
     for (let p = 1; p <= total; p++) {
       // Worker OCR can't be aborted mid-page, but stop before the next one.
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      const known = done[p - 1];
+      if (known !== undefined) {
+        texts.push(known);
+        continue;
+      }
       onProgress && onProgress(p, total, 0);
       const b64 = await rasterizePage(pdf, p, 3); // higher scale = better Thai accuracy
       // `blocks` carries the per-line bounding boxes, and tesseract.js omits
@@ -71,7 +91,7 @@ export async function ocrPDFTesseract(
         blocks: true,
         text: true,
       });
-      texts.push(pageTextFromOcr(data));
+      texts.push((done[p - 1] = pageTextFromOcr(data)));
     }
     return texts.join(PAGE_BREAK);
   } finally {
@@ -83,8 +103,9 @@ export async function ocrPDFTesseract(
 // Typhoon OCR — Thai-specialized VLM via the /api/typhoon proxy (free tier).
 export async function ocrPDFTyphoon(
   file: File,
-  onProgress?: (page: number, total: number) => void,
+  onProgress?: PageProgress,
   signal?: AbortSignal,
+  done: PagesDone = [],
 ): Promise<string> {
   const ab = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
@@ -96,6 +117,11 @@ export async function ocrPDFTyphoon(
   const rawTexts: string[] = [];
   for (let p = 1; p <= numPages; p++) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const known = done[p - 1];
+    if (known !== undefined) {
+      rawTexts.push(known);
+      continue;
+    }
     onProgress && onProgress(p, numPages);
     const b64 = await rasterizePage(pdf, p);
     const res = await fetchWithRetry("/api/typhoon", {
@@ -118,7 +144,7 @@ export async function ocrPDFTyphoon(
           },
         ],
       }),
-    });
+    }, { ...OCR_RETRY, onWait: (ms) => onProgress?.(p, numPages, ms) });
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
       // Typhoon reports the reason in `detail`, not `error.message` — reading
@@ -132,7 +158,7 @@ export async function ocrPDFTyphoon(
     // typhoon-ocr wraps its result in {"natural_text": "...\n..."} — unwrap it
     // so the structurer sees real newlines and splits into rows (bug: one giant
     // row of literal \n symbols otherwise).
-    rawTexts.push(extractTyphoonText(txt));
+    rawTexts.push((done[p - 1] = extractTyphoonText(txt)));
   }
   // Strip any Markdown the model added anyway, now that every page is in. The
   // prompt asks for plain text, but a prompt is a request: heading markers
@@ -178,8 +204,9 @@ export function extractOpenThaiText(data: unknown): string {
 // Markdown to remove — and R14 says not to edit verbatim text without cause.
 export async function ocrPDFOpenThai(
   file: File,
-  onProgress?: (page: number, total: number) => void,
+  onProgress?: PageProgress,
   signal?: AbortSignal,
+  done: PagesDone = [],
 ): Promise<string> {
   const ab = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
@@ -187,6 +214,11 @@ export async function ocrPDFOpenThai(
   const texts: string[] = [];
   for (let p = 1; p <= numPages; p++) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const known = done[p - 1];
+    if (known !== undefined) {
+      texts.push(known);
+      continue;
+    }
     onProgress && onProgress(p, numPages);
     const b64 = await rasterizePage(pdf, p);
     const res = await fetchWithRetry("/api/openthai", {
@@ -194,12 +226,12 @@ export async function ocrPDFOpenThai(
       headers: { "Content-Type": "application/json" },
       signal,
       body: JSON.stringify({ image: b64 }),
-    });
+    }, { ...OCR_RETRY, onWait: (ms) => onProgress?.(p, numPages, ms) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(apiErrorMessage(data, `OpenThai OCR API ${res.status}`));
     }
-    texts.push(extractOpenThaiText(data));
+    texts.push((done[p - 1] = extractOpenThaiText(data)));
   }
   return texts.join(PAGE_BREAK);
 }
@@ -208,8 +240,9 @@ export async function ocrPDFOpenThai(
 // /api/vision proxy (GOOGLE_VISION_API_KEY stays server-side). DOCUMENT_TEXT_DETECTION.
 export async function ocrPDFVision(
   file: File,
-  onProgress?: (page: number, total: number) => void,
+  onProgress?: PageProgress,
   signal?: AbortSignal,
+  done: PagesDone = [],
 ): Promise<string> {
   const ab = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
@@ -217,6 +250,11 @@ export async function ocrPDFVision(
   const texts: string[] = [];
   for (let p = 1; p <= numPages; p++) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const known = done[p - 1];
+    if (known !== undefined) {
+      texts.push(known);
+      continue;
+    }
     onProgress && onProgress(p, numPages);
     const b64 = await rasterizePage(pdf, p);
     const res = await fetchWithRetry("/api/vision", {
@@ -232,7 +270,7 @@ export async function ocrPDFVision(
           },
         ],
       }),
-    });
+    }, { ...OCR_RETRY, onWait: (ms) => onProgress?.(p, numPages, ms) });
     const data = await res.json().catch(() => ({}));
     const perr = data.responses?.[0]?.error;
     if (!res.ok || data.error || perr) {
@@ -241,7 +279,7 @@ export async function ocrPDFVision(
       throw new Error(msg);
     }
     const txt = data.responses?.[0]?.fullTextAnnotation?.text || "";
-    texts.push(txt);
+    texts.push((done[p - 1] = txt));
   }
   return texts.join(PAGE_BREAK);
 }
@@ -276,7 +314,7 @@ export async function ocrPageWithGemini(
       ],
       generationConfig: { temperature: 0, maxOutputTokens: 16384 },
     }),
-  });
+  }, OCR_RETRY);
   if (!res.ok) {
     const e = await res.json().catch(() => ({}));
     throw new Error(e?.error?.message || `Gemini Vision API ${res.status}`);

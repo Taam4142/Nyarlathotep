@@ -14,6 +14,7 @@ import {
   extractDigitalText,
 } from "./lib/pdf";
 import {
+  OCR_RETRY,
   ocrPDFTesseract,
   ocrPDFTyphoon,
   ocrPDFOpenThai,
@@ -898,6 +899,14 @@ function App() {
         // The rows of the last extraction. While `rows` is still this very array,
         // nobody has changed anything and there is no work to lose.
         const extractedRows = useRef(null);
+        // Pages that OCR has already read, per engine and file (PagesDone in lib/ocr).
+        const pagesRef = useRef(new Map());
+        const pagesDone = (engine) => {
+          const { name, size, lastModified } = pdfFile;
+          const key = [engine, name, size, lastModified].join("|");
+          if (!pagesRef.current.has(key)) pagesRef.current.set(key, []);
+          return pagesRef.current.get(key);
+        };
 
         // ── Undo/redo (F5) ─────────────────────────────────────────────────
         // Snapshot = { rows, project, verifiedBy }. Discrete actions snapshot
@@ -1212,6 +1221,26 @@ function App() {
           abortRef.current = ctrl;
           const signal = ctrl.signal;
 
+          const reader =
+            aiEngine === "browser"
+              ? "tesseract"
+              : aiEngine === "claude" || aiEngine === "gemini"
+                ? ocrEngine
+                : aiEngine;
+          const pages = pagesDone(reader);
+          // Progress of the engines that send one request for each page.
+          const pageProgress = (name, share) => {
+            const eta = createEtaTracker();
+            return (page, total, waitMs) => {
+              setLoadPct(Math.round(((page - 1) / total) * share) + 5);
+              setLoadSub(
+                waitMs
+                  ? `${name} — page ${page} of ${total}. Waiting for the service: next try in about ${Math.ceil(waitMs / 1000)} seconds`
+                  : `${name} — page ${page} of ${total}${eta.tick(page, total)}`,
+              );
+            };
+          };
+
           // The finished rows, as ONE step of Undo. The state before comes from
           // undoRef and not from this closure, which is as old as the click.
           const putRows = (mapped) => {
@@ -1226,6 +1255,7 @@ function App() {
             setSelectedRow(null);
             setFilter("all");
             setQuery("");
+            pages.length = 0; // all in the matrix: a new run reads them again
           };
 
           // Said after every extraction: what is NOT in the matrix. A row that is
@@ -1331,6 +1361,7 @@ function App() {
                   }
                 },
                 signal,
+                pages,
               );
               setLoadMsg("Structuring text...");
               setLoadSub("Splitting into requirement rows");
@@ -1372,16 +1403,11 @@ function App() {
               setLoadMsg("Typhoon OCR (Thai)...");
               setLoadSub("Reading pages with Typhoon — via proxy");
               setLoadPct(2);
-              const eta = createEtaTracker();
               const tOcr = await ocrPDFTyphoon(
                 pdfFile,
-                (page, total) => {
-                  setLoadSub(
-                    `Typhoon OCR — page ${page} of ${total}${eta.tick(page, total)}`,
-                  );
-                  setLoadPct(Math.round(((page - 1) / total) * 85) + 5);
-                },
+                pageProgress("Typhoon OCR", 85),
                 signal,
+                pages,
               );
               setLoadMsg("Structuring text...");
               setLoadSub("Splitting into requirement rows");
@@ -1423,16 +1449,11 @@ function App() {
               setLoadMsg("OpenThai 2.1 OCR (Thai)...");
               setLoadSub("Reading pages with OpenThai — via proxy");
               setLoadPct(2);
-              const eta = createEtaTracker();
               const oOcr = await ocrPDFOpenThai(
                 pdfFile,
-                (page, total) => {
-                  setLoadSub(
-                    `OpenThai OCR — page ${page} of ${total}${eta.tick(page, total)}`,
-                  );
-                  setLoadPct(Math.round(((page - 1) / total) * 85) + 5);
-                },
+                pageProgress("OpenThai OCR", 85),
                 signal,
+                pages,
               );
               setLoadMsg("Structuring text...");
               setLoadSub("Splitting into requirement rows");
@@ -1538,6 +1559,7 @@ function App() {
                     }
                   },
                   signal,
+                  pages,
                 );
               } else if (ocrEngine === "gemini") {
                 if (!geminiKey) {
@@ -1550,11 +1572,15 @@ function App() {
                 const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
                 const total = pdf.numPages;
                 const texts = [];
+                const onPage = pageProgress("Gemini Vision", 55);
                 for (let p = 1; p <= total; p++) {
                   if (signal.aborted)
                     throw new DOMException("Aborted", "AbortError");
-                  setLoadPct(Math.round((p / total) * 60));
-                  setLoadSub(`Gemini Vision — page ${p} of ${total}`);
+                  if (pages[p - 1] !== undefined) {
+                    texts.push(pages[p - 1]);
+                    continue;
+                  }
+                  onPage(p, total);
                   const b64 = await rasterizePage(pdf, p);
                   const txt = await ocrPageWithGemini(
                     b64,
@@ -1563,7 +1589,7 @@ function App() {
                     geminiModel,
                     signal,
                   );
-                  texts.push(txt); // raw — Markdown evidence pooled below
+                  texts.push((pages[p - 1] = txt)); // raw — Markdown evidence pooled below
                 }
                 // Cleaned only after every page is in, so a page of nothing
                 // but bullets (no heading of its own) still gets the benefit
@@ -1581,11 +1607,15 @@ function App() {
                 const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
                 const total = pdf.numPages;
                 const texts = [];
+                const onPage = pageProgress("Claude Vision", 55);
                 for (let p = 1; p <= total; p++) {
                   if (signal.aborted)
                     throw new DOMException("Aborted", "AbortError");
-                  setLoadPct(Math.round((p / total) * 60));
-                  setLoadSub(`Claude Vision — page ${p} of ${total}`);
+                  if (pages[p - 1] !== undefined) {
+                    texts.push(pages[p - 1]);
+                    continue;
+                  }
+                  onPage(p, total);
                   const b64 = await rasterizePage(pdf, p);
                   const res = await fetchWithRetry("/api/claude", {
                     method: "POST",
@@ -1617,7 +1647,7 @@ function App() {
                         },
                       ],
                     }),
-                  });
+                  }, { ...OCR_RETRY, onWait: (ms) => onPage(p, total, ms) });
                   if (!res.ok) {
                     const e = await res.json().catch(() => ({}));
                     throw new Error(
@@ -1628,7 +1658,8 @@ function App() {
                   // Raw — Markdown evidence pooled across all pages below,
                   // same reasoning as the Gemini Vision branch above.
                   texts.push(
-                    data.content?.find((b) => b.type === "text")?.text || "",
+                    (pages[p - 1] =
+                      data.content?.find((b) => b.type === "text")?.text || ""),
                   );
                 }
                 {
@@ -1640,38 +1671,29 @@ function App() {
               } else if (ocrEngine === "typhoon") {
                 setLoadMsg("OCR via Typhoon (Thai)...");
                 setLoadSub("Reading pages with Typhoon — via proxy");
-                const eta = createEtaTracker();
                 ocrText = await ocrPDFTyphoon(
                   pdfFile,
-                  (page, total) => {
-                    setLoadPct(Math.round((page / total) * 60));
-                    setLoadSub(
-                      `Typhoon OCR — page ${page} of ${total}${eta.tick(page, total)}`,
-                    );
-                  },
+                  pageProgress("Typhoon OCR", 55),
                   signal,
+                  pages,
                 );
               } else if (ocrEngine === "openthai") {
                 setLoadMsg("OCR via OpenThai 2.1 (Thai)...");
                 setLoadSub("Reading pages with OpenThai — via proxy");
                 ocrText = await ocrPDFOpenThai(
                   pdfFile,
-                  (page, total) => {
-                    setLoadPct(Math.round((page / total) * 60));
-                    setLoadSub(`OpenThai OCR — page ${page} of ${total}`);
-                  },
+                  pageProgress("OpenThai OCR", 55),
                   signal,
+                  pages,
                 );
               } else if (ocrEngine === "vision") {
                 setLoadMsg("OCR via Google Vision...");
                 setLoadSub("Reading pages with Google Cloud Vision — via proxy");
                 ocrText = await ocrPDFVision(
                   pdfFile,
-                  (page, total) => {
-                    setLoadPct(Math.round((page / total) * 60));
-                    setLoadSub(`Google Vision — page ${page} of ${total}`);
-                  },
+                  pageProgress("Google Vision", 55),
                   signal,
+                  pages,
                 );
               }
               setLoadPct(65);
@@ -1736,10 +1758,14 @@ function App() {
               setLoadPct(null);
             }, 400);
           } catch (e) {
+            const have = pages.filter((t) => t !== undefined).length;
+            const kept = have
+              ? ` ${have} ${have === 1 ? "page is" : "pages are"} read and kept. Press Extract to go on from there.`
+              : "";
             if (e?.name === "AbortError") {
-              setInfo("Extraction cancelled.");
+              setInfo("Extraction cancelled." + kept);
             } else {
-              setError(e.message || "Extraction failed.");
+              setError((e.message || "Extraction failed.") + kept);
             }
             setLoading(false);
             setLoadPct(null);

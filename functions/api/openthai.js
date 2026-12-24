@@ -20,7 +20,7 @@
 // If table structure is ever wanted, /markdown is a one-line change here — but
 // its output would then need cleanModelMarkdown like the other model engines.
 
-import { guard, corsHeaders, json } from "./_guard.js";
+import { guard, corsHeaders, json, answerHeaders } from "./_guard.js";
 
 const IAPP_OCR_URL = "https://api.iapp.co.th/v3/store/ocr/document/ocr";
 
@@ -75,7 +75,7 @@ export async function onRequestPost({ request, env }) {
       body: form,
     });
     const text = await resp.text();
-    const headers = { "Content-Type": "application/json", ...g.cors };
+    const headers = answerHeaders(resp, g.cors);
     // Pass billing visibility through to the browser.
     const billed = resp.headers.get("iapp-input-pages");
     if (billed) headers["iapp-input-pages"] = billed;

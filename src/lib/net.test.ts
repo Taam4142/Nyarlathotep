@@ -74,6 +74,28 @@ describe("fetchWithRetry (R9)", () => {
     ).rejects.toMatchObject({ name: "AbortError" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("waits as long as a rate limit needs, and says so", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(resp(429, { "retry-after": "40" }))
+        .mockResolvedValueOnce(resp(429))
+        .mockResolvedValueOnce(resp(200));
+      vi.stubGlobal("fetch", fetchMock);
+      const waits: number[] = [];
+      const done = fetchWithRetry("/x", undefined, {
+        minWait429Ms: 15_000,
+        onWait: (ms) => waits.push(ms),
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect((await done).status).toBe(200);
+      expect(waits).toEqual([40_000, 15_000]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("apiErrorMessage", () => {

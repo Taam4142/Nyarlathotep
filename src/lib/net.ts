@@ -9,6 +9,10 @@ export interface RetryOptions {
   baseDelayMs?: number;
   maxDelayMs?: number;
   signal?: AbortSignal;
+  /** Shortest wait after a 429 that does not say how long (no Retry-After). */
+  minWait429Ms?: number;
+  /** Called before a wait of more than 3 s, so the page can say why nothing moves. */
+  onWait?: (ms: number) => void;
 }
 
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504, 529]);
@@ -50,6 +54,8 @@ export async function fetchWithRetry(
     baseDelayMs = 800,
     maxDelayMs = 15000,
     signal = init?.signal ?? undefined,
+    minWait429Ms = 0,
+    onWait,
   } = opts;
 
   const backoff = (attempt: number) =>
@@ -61,12 +67,16 @@ export async function fetchWithRetry(
       const res = await fetch(input, { ...init, signal });
       if (!RETRYABLE_STATUS.has(res.status) || attempt === retries) return res;
       const retryAfter = parseRetryAfter(res.headers.get("retry-after"));
-      await sleep(retryAfter ?? backoff(attempt), signal);
+      const wait =
+        retryAfter ?? Math.max(backoff(attempt), res.status === 429 ? minWait429Ms : 0);
+      if (wait > 3000) onWait?.(wait);
+      await sleep(wait, signal);
     } catch (err) {
       // Cancellation propagates immediately; transient network errors retry.
       if ((err as { name?: string })?.name === "AbortError") throw err;
       lastErr = err;
-      if (attempt === retries) throw err;
+      // Without a network, more tries only delay the message.
+      if (attempt >= Math.min(retries, 3)) throw err;
       await sleep(backoff(attempt), signal);
     }
   }

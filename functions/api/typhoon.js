@@ -4,7 +4,7 @@
 // Hardened via ./_guard.js (RISK_REVIEW R6): origin allow-list, body cap,
 // per-IP rate limit, model allow-list, optional shared secret.
 
-import { guard, corsHeaders, json } from "./_guard.js";
+import { guard, corsHeaders, json, answerHeaders } from "./_guard.js";
 
 // Keep in sync with src/lib/models.ts. Override via the ALLOWED_MODELS env var.
 // (typhoon-ocr = v1.5; the legacy typhoon-ocr-preview was deprecated 2025-12-31.)
@@ -29,7 +29,7 @@ export async function onRequestPost({ request, env }) {
     const text = await resp.text();
     return new Response(text, {
       status: resp.status,
-      headers: { "Content-Type": "application/json", ...g.cors },
+      headers: answerHeaders(resp, g.cors),
     });
   } catch (e) {
     return json(500, { error: e.message }, g.cors);
