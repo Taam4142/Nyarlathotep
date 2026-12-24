@@ -190,3 +190,18 @@ export function matrixFromJson(text: string): {
     lib: normalizeLib(o.lib),
   };
 }
+
+/**
+ * The answer library after a file was loaded: yours, plus the answers of the
+ * file that you do not have. The file used to replace it, and Undo does not cover
+ * the library, so the answers you wrote yourself were gone.
+ */
+export function mergeLib(mine: LibItem[], fromFile: LibItem[] | null): LibItem[] {
+  const key = (x: LibItem) => `${x.label}\n${x.text}`;
+  const have = new Set(mine.map(key));
+  // A new id: the ids of two libraries can be the same.
+  const added = (fromFile ?? [])
+    .filter((x) => !have.has(key(x)))
+    .map((x) => ({ ...x, id: crypto.randomUUID() }));
+  return [...mine, ...added];
+}

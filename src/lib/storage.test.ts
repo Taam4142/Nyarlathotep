@@ -8,6 +8,7 @@ import {
   writeLocal,
   clearLocal,
   STORAGE_KEY,
+  mergeLib,
 } from "./storage";
 import { mkRow } from "./constants";
 
@@ -136,5 +137,19 @@ describe("normalizeRow — provenance survives a save/load round trip", () => {
   it("treats a blank source as absent", () => {
     expect(normalizeRow({ source: "   " }).source).toBeUndefined();
     expect(normalizeRow({}).source).toBeUndefined();
+  });
+});
+
+describe("mergeLib", () => {
+  const item = (id: string, label: string) => ({ id, label, status: "comply" as const, text: `text of ${label}` });
+
+  it("keeps your answers and adds the ones you do not have", () => {
+    const out = mergeLib([item("1", "mine"), item("2", "both")], [item("1", "new"), item("9", "both")]);
+    expect(out.map((x) => x.label)).toEqual(["mine", "both", "new"]);
+    expect(new Set(out.map((x) => x.id)).size).toBe(3);
+  });
+
+  it("changes nothing for a file without a library", () => {
+    expect(mergeLib([item("1", "mine")], null)).toHaveLength(1);
   });
 });

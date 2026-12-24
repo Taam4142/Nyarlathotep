@@ -97,6 +97,7 @@ import {
   claimAutosave,
   matrixToJson,
   matrixFromJson,
+  mergeLib,
 } from "./lib/storage";
 
 /**
@@ -1172,7 +1173,7 @@ function App() {
             setRows(parsed.rows);
             setProject(parsed.project);
             setVerifiedBy(parsed.verifiedBy);
-            if (parsed.lib) setLib(parsed.lib);
+            setLib((mine) => mergeLib(mine, parsed.lib));
             setSelectedRow(null);
             setSelectedIds(new Set());
             setQuery("");
