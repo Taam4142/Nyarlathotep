@@ -690,6 +690,14 @@ function SortableRow({
           {row._warn && (
             <div className="warn-flag">
               ⚠ May be translated — verify verbatim
+              <button
+                type="button"
+                className="warn-ok"
+                onClick={() => upd(row.id, "_warn", false)}
+                title="I compared it with the document"
+              >
+                Checked
+              </button>
             </div>
           )}
           {isDup && (
@@ -1772,7 +1780,14 @@ function App() {
             setLoadPct(95);
             setLoadMsg("Validating...");
             setLoadSub("");
-            const mapped = validateAndMap(found.items, showTr, pdfFile?.name);
+            // The document's own text tells copied English from translated Thai.
+            const sourceText =
+              ocrText ??
+              (await extractDigitalText(pdfFile, undefined, signal).catch((e) => {
+                if (signal.aborted) throw e;
+                return ""; // no text layer: flag as before
+              }));
+            const mapped = validateAndMap(found.items, showTr, pdfFile?.name, sourceText);
             putRows(mapped);
             setLoadPct(100);
             if (found.cut) {
@@ -1787,7 +1802,7 @@ function App() {
             if (empty) setWarning(empty);
             if (warned > 0) {
               setWarning(
-                `${warned} requirement${warned > 1 ? "s" : ""} appear to be translated rather than verbatim Thai — highlighted rows need review.` +
+                `${warned} requirement${warned > 1 ? "s appear" : " appears"} to be translated rather than verbatim Thai — highlighted rows need review.` +
                   (empty && ` ${empty}`),
               );
             }

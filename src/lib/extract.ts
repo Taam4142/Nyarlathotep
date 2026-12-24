@@ -9,6 +9,18 @@ export function isLikelyTranslated(txt: string): boolean {
   return !/[฀-๿]/.test(txt) && txt.trim().length > 0;
 }
 
+const latinWords = (text: string): string[] => text.toLowerCase().match(/[a-z0-9]{2,}/g) || [];
+
+/**
+ * Whether an English requirement was copied and not translated: its words are in
+ * the document. "Has no Thai letter" alone flagged every row of an English TOR,
+ * and every English line of a mixed one.
+ */
+export function isCopied(requirement: string, sourceWords: Set<string>): boolean {
+  const words = latinWords(requirement);
+  return words.length > 0 && words.filter((w) => sourceWords.has(w)).length >= words.length * 0.8;
+}
+
 /**
  * Parse a model response into a JSON array of items — resilient to markdown fences,
  * surrounding prose, trailing commas, and truncated responses (RISK_REVIEW R3/R4).
@@ -406,19 +418,23 @@ export async function extractWithGemini(
  *   `page` is deliberately NOT set here: these rows come back from a model,
  *   which is never told page positions, so there is nothing to record. The
  *   filename is known regardless of engine, so it is.
+ * @param sourceText The document's own text, to tell copied English from
+ *   translated Thai. Without it every row without Thai letters is flagged.
  */
 export function validateAndMap(
   parsed: ExtractedItem[],
   withTranslation: boolean,
   source?: string,
+  sourceText = "",
 ): Row[] {
+  const sourceWords = new Set(latinWords(sourceText));
   return parsed.map((item, i) => {
     const ref = String(item.ref || `CL-${String(i + 1).padStart(3, "0")}`);
     const req = String(item.requirement || "").trim();
     const tr = withTranslation ? String(item.translation || "").trim() : "";
     let cat = String(item.category || "Other");
     if (!VALID_CATS.includes(cat)) cat = "Other";
-    const warn = req.length > 0 && isLikelyTranslated(req);
+    const warn = isLikelyTranslated(req) && !isCopied(req, sourceWords);
     return mkRow({
       ref,
       requirement: req,

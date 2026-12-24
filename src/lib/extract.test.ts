@@ -138,6 +138,21 @@ describe("validateAndMap", () => {
   });
 });
 
+describe("validateAndMap — copied or translated", () => {
+  const flags = (sourceText: string, ...requirements: string[]) =>
+    validateAndMap(requirements.map((requirement) => ({ requirement })), false, "a.pdf", sourceText).map((r) => r._warn);
+
+  it("does not flag an English TOR", () => {
+    const doc = "1.1 The contractor shall supply all control panels.\n1.2 Cables shall be fire resistant.";
+    expect(flags(doc, "The contractor shall supply all control panels.", "Cables shall be fire resistant.")).toEqual([false, false]);
+  });
+
+  it("flags a translation of a Thai TOR, and not its English lines", () => {
+    const doc = "๑.๑ ผู้รับจ้างต้องจัดหาตู้ควบคุม\n๑.๒ Power Input 24 VDC";
+    expect(flags(doc, "The contractor shall supply the control panel.", "Power Input 24 VDC")).toEqual([true, false]);
+  });
+});
+
 describe("isLikelyTranslated", () => {
   it("is true for all-English text and false for Thai", () => {
     expect(isLikelyTranslated("The control system")).toBe(true);
