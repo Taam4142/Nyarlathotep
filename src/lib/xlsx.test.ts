@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matrixToWorkbook, matrixFilename } from "./xlsx";
+import { matrixToWorkbook, matrixFilename, sheetName } from "./xlsx";
 import { mkRow } from "./constants";
 
 function headerRowNumber(ws: any): number {
@@ -207,5 +207,21 @@ describe("matrixToWorkbook — Page column alignment", () => {
     const signOff = (n: number) => [4, 6, 7].map((c) => ws.getRow(at + n).getCell(c).value);
     expect(signOff(1)).toEqual(["Not checked", "", ""]);
     expect(signOff(2)).toEqual(["Comply", "Somchai", "2026-12-24"]);
+  });
+});
+
+describe("sheetName", () => {
+  it.each([
+    ["จ้างเหมา 15/2569", "จ้างเหมา 15-2569"],
+    ["A:B*C?[D]", "A-B-C--D-"],
+    ["'quoted'", "quoted"],
+    ["History", "TOR"],
+    ["", "TOR"],
+  ])("%s", (project, name) => {
+    expect(sheetName(project)).toBe(name);
+    // ExcelJS is the judge: it throws on a name that Excel would refuse.
+    expect(() =>
+      matrixToWorkbook({ rows: [mkRow()], project, showTr: false, showCat: false }),
+    ).not.toThrow();
   });
 });

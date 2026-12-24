@@ -35,6 +35,20 @@ export function matrixFilename(project: string): string {
   return `${name}_Compliance_Matrix_${today()}.xlsx`;
 }
 
+/**
+ * A sheet name that Excel accepts: at most 31 characters, none of : \\ / ? * [ ],
+ * no ' at either end, and not "History". ExcelJS throws on the others, so a
+ * project called "จ้างเหมา 15/2569" gave no file at all.
+ */
+export function sheetName(project: string): string {
+  const name = (project || "TOR")
+    .replace(/[:\\/?*[\]]/g, "-")
+    .slice(0, 30)
+    .replace(/^'+|'+$/g, "")
+    .trim();
+  return !name || /^history$/i.test(name) ? "TOR" : name;
+}
+
 /** Build the compliance-matrix workbook (Thai-capable fonts set per cell). */
 export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   const { rows, project } = opts;
@@ -52,7 +66,7 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Nyarlathotep";
   wb.created = new Date();
-  const ws = wb.addWorksheet((project || "TOR").slice(0, 30));
+  const ws = wb.addWorksheet(sheetName(project));
 
   // Column widths, in order. Page and Source sit next to Reference: all three
   // answer "which requirement is this and where do I find it".
