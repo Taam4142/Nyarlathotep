@@ -1226,6 +1226,11 @@
         outline: none;
         width: 100%;
       }
+      /* A number that the app made must not look like a clause of the document. */
+      .ref-auto {
+        color: var(--txt3);
+        font-style: italic;
+      }
       .ref-in:focus {
         color: var(--txt);
       }

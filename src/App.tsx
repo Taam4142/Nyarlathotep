@@ -71,7 +71,13 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { insertAfterId, reorderByIds, fillEmptyRemarks } from "./lib/rows";
+import {
+  insertAfterId,
+  reorderByIds,
+  fillEmptyRemarks,
+  isAutoRef,
+  nextAutoRef,
+} from "./lib/rows";
 import { assessTextQuality } from "./lib/textquality";
 import { matchesQuery, findDuplicateIds } from "./lib/review";
 import { displayRectToSource, normalizeDrag, cropToJpeg } from "./lib/snip";
@@ -648,7 +654,8 @@ function SortableRow({
       >
         <div className="td-p">
           <input
-            className="ref-in"
+            className={`ref-in${isAutoRef(row.ref) ? " ref-auto" : ""}`}
+            title={isAutoRef(row.ref) ? "Not in the document: the app made this number" : undefined}
             value={row.ref}
             onChange={(e) => upd(row.id, "ref", e.target.value)}
             placeholder="CL-001"
@@ -991,9 +998,7 @@ function App() {
         };
         const addRow = () => {
           commit();
-          const r = mkRow({
-            ref: `CL-${String(rows.length + 1).padStart(3, "0")}`,
-          });
+          const r = mkRow({ ref: nextAutoRef(rows) });
           setRows((p) => [...p, r]);
           // A filter or a search would hide the new row. The cursor then went into
           // the last VISIBLE requirement, and typing changed the words of the TOR.
@@ -1011,7 +1016,7 @@ function App() {
           if (targetRowId === "new") {
             setRows((p) => [
               ...p,
-              mkRow({ ref: `FIG-${p.length + 1}`, image: dataUrl }),
+              mkRow({ ref: nextAutoRef(p, "FIG"), image: dataUrl }),
             ]);
             setInfo(
               "Figure attached to a new row. It's kept in Save .json and the Excel export.",

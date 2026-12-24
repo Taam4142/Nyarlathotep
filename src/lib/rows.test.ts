@@ -5,6 +5,8 @@ import {
   moveByOffset,
   indexOfId,
   fillEmptyRemarks,
+  isAutoRef,
+  nextAutoRef,
 } from "./rows";
 import type { Row } from "./types";
 
@@ -78,5 +80,22 @@ describe("fillEmptyRemarks", () => {
   it("returns the same array when there is nothing to fill", () => {
     const rows: Row[] = [{ ...mk("a"), remarks: "x" }];
     expect(fillEmptyRemarks(rows, "comply", "y").rows).toBe(rows);
+  });
+});
+
+describe("nextAutoRef", () => {
+  const withRefs = (...refs: string[]): Row[] => refs.map((ref, i) => ({ ...mk(String(i)), ref }));
+
+  it("never gives a number that is in use", () => {
+    expect(nextAutoRef([])).toBe("CL-001");
+    expect(nextAutoRef(withRefs("CL-002", "CL-003"))).toBe("CL-004"); // CL-001 was deleted
+    expect(nextAutoRef(withRefs("3.1", "3.2", "3.3"))).toBe("CL-004");
+    expect(nextAutoRef(withRefs("3.1", "FIG-3"), "FIG")).toBe("FIG-4");
+  });
+
+  it("knows its own numbers from those of the document", () => {
+    expect(["CL-001", "FIG-4", "3.1", "๓.๑", "ข้อ 4", "CL-A"].map(isAutoRef)).toEqual([
+      true, true, false, false, false, false,
+    ]);
   });
 });

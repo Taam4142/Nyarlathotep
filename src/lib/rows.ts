@@ -62,3 +62,14 @@ export function fillEmptyRemarks(
   });
   return { rows: filled ? next : rows, filled, kept };
 }
+
+/** "CL-012" and "FIG-4": numbers that the app made, for a line without one and for a figure. */
+const AUTO_REF = /^(?:CL|FIG)-(\d+)$/;
+export const isAutoRef = (ref: string): boolean => AUTO_REF.test(ref);
+
+/** The next free number. The row count is not enough: after a delete, one came twice. */
+export function nextAutoRef(rows: Row[], kind: "CL" | "FIG" = "CL"): string {
+  const used = rows.map((r) => Number(AUTO_REF.exec(r.ref)?.[1] ?? 0));
+  const n = Math.max(rows.length, ...used) + 1;
+  return kind === "CL" ? `CL-${String(n).padStart(3, "0")}` : `FIG-${n}`;
+}

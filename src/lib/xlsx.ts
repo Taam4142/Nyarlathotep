@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import type { Row } from "./types";
 import { STATUS_LABELS, STAT_COLORS } from "./constants";
+import { isAutoRef } from "./rows";
 
 // F2: export the compliance matrix with ExcelJS so we can set a Thai-capable
 // font per cell. The free SheetJS build can't write cell styles, which is why
@@ -153,6 +154,9 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
     };
     sc.alignment = { vertical: "top", horizontal: "center" };
     r.getCell(1).alignment = { vertical: "top", horizontal: "center" };
+    // Grey: this number is not in the document.
+    if (isAutoRef(row.ref))
+      r.getCell(2).font = { name: THAI_FONT, size: 14, italic: true, color: { argb: "FF8A8A8A" } };
     // Page is written as a real number so Excel can sort by it, and Excel's
     // general alignment right-aligns numbers — which left a ragged column
     // against the centred "Page" header. Centre it explicitly to match.
