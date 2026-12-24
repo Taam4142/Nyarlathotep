@@ -2010,6 +2010,9 @@
       .sb-phone-fields .model-sel {
         width: 100%;
         min-width: 0;
+        /* The 140px of the top bar (flex: 1 1 140px) are a WIDTH there. In this
+           column they were a height: three fields of 140px. */
+        flex: none;
       }
 
       /* Phone: the matrix becomes a card list (RESPONSIVE_PLAN R3, option B).
