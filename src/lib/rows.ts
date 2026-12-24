@@ -73,3 +73,24 @@ export function nextAutoRef(rows: Row[], kind: "CL" | "FIG" = "CL"): string {
   const n = Math.max(rows.length, ...used) + 1;
   return kind === "CL" ? `CL-${String(n).padStart(3, "0")}` : `FIG-${n}`;
 }
+
+/**
+ * Make one row out of several: a sentence that went over two pages, or a table
+ * cell with several lines. The texts stay as they are, one after the other with a
+ * space between them, as the extraction joins wrapped lines too (tables.ts).
+ */
+export function joinRows(rows: Row[], ids: Set<Row["id"]>): Row[] {
+  const parts = rows.filter((r) => ids.has(r.id));
+  if (parts.length < 2) return rows;
+  const text = (f: "requirement" | "translation" | "remarks", between: string) =>
+    parts.map((r) => r[f].trim()).filter(Boolean).join(between);
+  const joined: Row = {
+    ...parts[0],
+    requirement: text("requirement", " "),
+    translation: text("translation", " "),
+    remarks: text("remarks", "\n"),
+    image: parts.find((r) => r.image)?.image,
+    _warn: parts.some((r) => r._warn),
+  };
+  return rows.flatMap((r) => (r.id === joined.id ? [joined] : ids.has(r.id) ? [] : [r]));
+}

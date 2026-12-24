@@ -77,6 +77,7 @@ import {
   fillEmptyRemarks,
   isAutoRef,
   nextAutoRef,
+  joinRows,
 } from "./lib/rows";
 import { assessTextQuality } from "./lib/textquality";
 import { matchesQuery, findDuplicateIds } from "./lib/review";
@@ -290,8 +291,9 @@ function HelpModal({ open, onClose }) {
             </li>
             <li>
               <strong>Find · bulk-set · de-dupe</strong> — search rows by text,
-              tick the checkboxes to set many rows' status at once, and watch for
-              the “⧉ Duplicate” flag on repeated requirements.
+              tick the checkboxes to set the status of many rows at once, to join
+              rows that belong together, or to delete them. Watch for the “⧉
+              Duplicate” flag on repeated requirements.
             </li>
             <li>
               <strong>📷 Snip a figure</strong> — with a PDF loaded, click{" "}
@@ -2266,6 +2268,18 @@ function App() {
           );
           clearSelection();
         };
+        const joinTicked = () => {
+          commit();
+          setRows((prev) => joinRows(prev, selectedIds as Set<string>));
+          setSelectedRow(null);
+          clearSelection();
+        };
+        const deleteTicked = () => {
+          commit();
+          setRows((prev) => prev.filter((r) => !selectedIds.has(r.id)));
+          setSelectedRow(null);
+          clearSelection();
+        };
 
         // Defined once and PLACED conditionally — never rendered twice. A
         // duplicate rendering of the same inputs is exactly the divergence risk
@@ -3568,6 +3582,23 @@ function App() {
                         {o.l}
                       </button>
                     ))}
+                    <span className="bulk-sep" />
+                    {selectedCount > 1 && (
+                      <button
+                        className="btn btn-ghost btn-xs"
+                        onClick={joinTicked}
+                        title="Make one row out of these rows"
+                      >
+                        Join
+                      </button>
+                    )}
+                    <button
+                      className="btn btn-danger btn-xs"
+                      onClick={deleteTicked}
+                      title="Delete these rows"
+                    >
+                      Delete
+                    </button>
                     <button
                       className="btn btn-ghost btn-xs bulk-clear"
                       onClick={clearSelection}

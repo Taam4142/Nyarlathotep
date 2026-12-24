@@ -391,4 +391,25 @@ describe("App smoke tests", () => {
     await user.click(screen.getByRole("button", { name: "Not Comply" }));
     expect(numbers()).toEqual([]);
   });
+
+  it("joins and deletes ticked rows", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    for (const text of ["not less than", "90 days", "third"]) {
+      await addRow(user);
+      await user.keyboard(text);
+    }
+    const tick = async (...rows: number[]) => {
+      for (const n of rows)
+        await user.click(screen.getAllByLabelText("Select row for bulk actions")[n]);
+    };
+    const texts = () =>
+      screen.getAllByLabelText<HTMLTextAreaElement>("Requirement text, verbatim").map((t) => t.value);
+    await tick(0, 1);
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(texts()).toEqual(["not less than 90 days", "third"]);
+    await tick(1);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(texts()).toEqual(["not less than 90 days"]);
+  });
 });

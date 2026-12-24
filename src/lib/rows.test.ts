@@ -7,6 +7,7 @@ import {
   fillEmptyRemarks,
   isAutoRef,
   nextAutoRef,
+  joinRows,
 } from "./rows";
 import type { Row } from "./types";
 
@@ -97,5 +98,23 @@ describe("nextAutoRef", () => {
     expect(["CL-001", "FIG-4", "3.1", "๓.๑", "ข้อ 4", "CL-A"].map(isAutoRef)).toEqual([
       true, true, false, false, false, false,
     ]);
+  });
+});
+
+describe("joinRows", () => {
+  const rows: Row[] = [
+    { ...mk("a"), ref: "1.6", requirement: "เก็บข้อมูลได้ไม่น้อยกว่า", remarks: "x" },
+    { ...mk("b"), ref: "CL-002", requirement: "90 วัน", remarks: "y" },
+    mk("c"),
+  ];
+
+  it("puts the texts together under the first reference", () => {
+    const out = joinRows(rows, new Set(["a", "b"]));
+    expect(out.map((r) => r.id)).toEqual(["a", "c"]);
+    expect(out[0]).toMatchObject({ ref: "1.6", requirement: "เก็บข้อมูลได้ไม่น้อยกว่า 90 วัน", remarks: "x\ny" });
+  });
+
+  it("does nothing with fewer than two rows", () => {
+    expect(joinRows(rows, new Set(["a"]))).toBe(rows);
   });
 });
