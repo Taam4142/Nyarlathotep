@@ -1227,6 +1227,15 @@ function App() {
             setQuery("");
           };
 
+          // Said after every extraction: what is NOT in the matrix. A row that is
+          // missing without a word is the one mistake a reviewer cannot see.
+          const leftOutNote = (text) => {
+            const n = countPageFurniture(text);
+            return n
+              ? ` ${n} ${n === 1 ? "line was" : "lines were"} left out (page numbers, signatures).`
+              : "";
+          };
+
           // Digital-PDF fast path: prefer the PDF's exact embedded text layer
           // over OCR when it's digital and looks trustworthy (guarded). Returns
           // true if it produced the matrix (caller should stop); false to fall
@@ -1271,7 +1280,8 @@ function App() {
             );
             setLoadPct(100);
             setInfo(
-              "Digital PDF — read its exact text layer instantly, skipping OCR (lossless, free). If the Thai looks garbled, re-run with OCR.",
+              "Digital PDF — read its exact text layer instantly, skipping OCR (lossless, free). If the Thai looks garbled, re-run with OCR." +
+                leftOutNote(dText),
             );
             setOcrFallback(ocrLabel);
             setTimeout(() => {
@@ -1380,7 +1390,8 @@ function App() {
               putRows(mapped);
               setLoadPct(100);
               setWarning(
-                "Typhoon OCR done. Rows were split heuristically — review the clause boundaries, then adjust. For AI-structured rows, use Typhoon as the OCR feeder with the Claude or Gemini engine.",
+                "Typhoon OCR done. Rows were split heuristically — review the clause boundaries, then adjust. For AI-structured rows, use Typhoon as the OCR feeder with the Claude or Gemini engine." +
+                  leftOutNote(tOcr),
               );
               setTimeout(() => {
                 setLoading(false);
@@ -1431,7 +1442,8 @@ function App() {
               putRows(mapped);
               setLoadPct(100);
               setWarning(
-                "OpenThai OCR done. Rows were split heuristically — review the clause boundaries, then adjust. For AI-structured rows, use OpenThai as the OCR feeder with the Claude or Gemini engine.",
+                "OpenThai OCR done. Rows were split heuristically — review the clause boundaries, then adjust. For AI-structured rows, use OpenThai as the OCR feeder with the Claude or Gemini engine." +
+                  leftOutNote(oOcr),
               );
               setTimeout(() => {
                 setLoading(false);
@@ -1481,7 +1493,8 @@ function App() {
               putRows(mapped);
               setLoadPct(100);
               setWarning(
-                "Extracted the PDF's embedded text exactly (no AI). Each line is a row — review the boundaries and adjust. For AI-structured requirement rows, switch to Claude or Gemini.",
+                "Extracted the PDF's embedded text exactly (no AI). Each line is a row — review the boundaries and adjust. For AI-structured requirement rows, switch to Claude or Gemini." +
+                  leftOutNote(dText),
               );
               setTimeout(() => {
                 setLoading(false);

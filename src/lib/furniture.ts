@@ -27,10 +27,11 @@ const LATIN_LETTER = /[A-Za-z]/g;
 const count = (s: string, re: RegExp) => (s.match(re) || []).length;
 
 /**
- * "ลงชื่อ" — signed. In a TOR body this word appears only in a signature block,
- * which makes it the single most reliable marker of one.
+ * "ลงชื่อ" — signed. A signature line begins with it, or has dots to sign on
+ * after it. The word alone is not enough: "ผู้รับจ้างต้องลงชื่อรับรองแบบทุกแผ่น" is
+ * a requirement, and it used to be dropped.
  */
-const SIGNED = /ลงชื่อ/;
+const SIGNED = /^[\s(]*ลงชื่อ|ลงชื่อ\s*[.…_]{3,}/;
 
 /**
  * A line ENDING in a committee role: "…ประธานกรรมการ", "…กรรมการ". Requirements
@@ -39,19 +40,31 @@ const SIGNED = /ลงชื่อ/;
  * damage — a real scan produced "ปรัสสานกรรมาร" for "ประธานกรรมการ".
  */
 const ROLE_TRAILER = /กรรม[\u0E01-\u0E4F]{0,3}ร[\s.·:;'"]*$/;
+/** "…เป็นลายลักษณ์อักษรจากคณะกรรมการ" is the end of a sentence, not a signature. */
+const COMMITTEE = /คณะ\s*กรรม[\u0E01-\u0E4F]{0,3}ร[\s.]*$/;
 
 /**
- * A centred page number: too few letters to be a requirement, and carrying a
- * digit. Both halves are needed. The letter count alone once matched a short
- * English line ("a line") in an existing fixture — requiring a digit as well
- * keeps the rule pointed at page numbers, which always have one, and away from
- * genuinely short requirements, which usually do not.
- *
- * Six letters is low enough that the shortest real sub-heading seen in a TOR
- * ("ตู้อุปกรณ์", 9 letters) stays well clear.
+ * A role line of a signature block: little text, and either very short or with
+ * the marks such a line carries (dots to sign on, a dash, the name in brackets).
+ */
+function isRoleLine(text: string): boolean {
+  if (!ROLE_TRAILER.test(text) || COMMITTEE.test(text)) return false;
+  const letters = count(text, THAI_LETTER);
+  return letters <= 24 || (letters <= 44 && /[.…_\-()]/.test(text));
+}
+
+/** A line that is nothing but a page number, also as "หน้า 3 จาก 24" or "แผ่นที่ 3 ของ 38 แผ่น". */
+const PAGE_NO =
+  /^[\s\-–—|.]*(?:(?:หน้า|แผ่น)(?:ที่)?|page|p\.?)?\s*[\-–—]*\s*[0-9๐-๙]{1,4}\s*(?:(?:จาก|ของ|of|\/)\s*[0-9๐-๙]{1,4}(?:\s*(?:หน้า|แผ่น))?)?[\s\-–—|.]*$/i;
+
+/**
+ * A page number between two dashes with a few wrong letters around it, as OCR
+ * reads it ("ta   -๑๕-"). "Few letters and a digit" alone is NOT the sign of a
+ * page number: IP65, 24 VDC, RS-485 and Cat 6 are requirements of exactly that
+ * shape, and in a table each one stands on a line of its own.
  */
 const MIN_LETTERS = 6;
-const HAS_DIGIT = /[0-9๐-๙]/;
+const DASHED_NUMBER = /[-–—]\S{0,2}[0-9๐-๙]\S{0,3}[-–—]\s*$/;
 
 /** Whether a line is page furniture rather than a requirement. */
 export function isPageFurniture(line: string): boolean {
@@ -63,10 +76,9 @@ export function isPageFurniture(line: string): boolean {
   // The cost is that a page number written as "- 1 -" reads as a bullet and
   // survives; keeping a junk row beats deleting a real requirement.
   if (opensNewItem(text)) return false;
-  if (SIGNED.test(text)) return true;
-  if (ROLE_TRAILER.test(text)) return true;
+  if (SIGNED.test(text) || isRoleLine(text) || PAGE_NO.test(text)) return true;
   const letters = count(text, THAI_LETTER) + count(text, LATIN_LETTER);
-  return letters < MIN_LETTERS && HAS_DIGIT.test(text);
+  return letters < MIN_LETTERS && DASHED_NUMBER.test(text);
 }
 /** How many lines of a raw extracted text are page furniture. */
 export function countPageFurniture(rawText: string): number {

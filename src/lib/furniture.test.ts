@@ -60,4 +60,23 @@ it('never drops a line that opens a clause ref or bullet, however short', () => 
     expect(isPageFurniture("๒.๑) ผิวทาง")).toBe(false);
     expect(isPageFurniture("- 1 -")).toBe(false);
   });
+
+  it("keeps short specifications: they look like page numbers and are not", () => {
+    for (const s of ["IP65", "24 VDC", "RS-485", "RS-485 2 ช่อง", "Cat 6", "RJ45", "SUS 304", "4 ชุด", "80 GHz"])
+      expect([s, isPageFurniture(s)]).toEqual([s, false]);
+  });
+
+  it("keeps sentences about signing and about the committee", () => {
+    for (const s of [
+      "ผู้รับจ้างต้องลงชื่อรับรองแบบ As-built ทุกแผ่นก่อนส่งมอบงาน",
+      "ต้องได้รับความเห็นชอบเป็นลายลักษณ์อักษรจากคณะกรรมการ",
+      "ผู้รับจ้างต้องเสนอแผนการดำเนินงานทั้งหมดต่อประธานกรรมการ",
+    ])
+      expect([s, isPageFurniture(s)]).toEqual([s, false]);
+  });
+
+  it("still drops real page numbers and signature lines", () => {
+    for (const s of ["หน้า 3 จาก 24", "หน้า 3/24", "Page 3 of 24", "-๑๕-", "ลงชื่อ ........ กรรมการ", "(นายสมชาย ใจดี) ประธานกรรมการ"])
+      expect([s, isPageFurniture(s)]).toEqual([s, true]);
+  });
 });
