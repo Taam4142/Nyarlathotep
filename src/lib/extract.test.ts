@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   parseJsonArray,
   structureWithoutAI,
@@ -6,6 +6,8 @@ import {
   isLikelyTranslated,
   buildSystemPrompt,
   buildGeminiPrompt,
+  askUntilComplete,
+  extractRequirements,
 } from "./extract";
 
 describe("parseJsonArray (R3/R4)", () => {
@@ -241,5 +243,65 @@ describe("validateAndMap — provenance", () => {
 
   it("leaves source undefined when none is given", () => {
     expect(validateAndMap([{ ref: "1", requirement: "x" }], false)[0].source).toBeUndefined();
+  });
+});
+
+describe("askUntilComplete — answers that hit the token limit", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const all = Array.from({ length: 10 }, (_, i) => ({ ref: `${i + 1}`, requirement: `ข้อ ${i + 1}` }));
+  /** Four items per answer; an unfinished answer ends in the middle of the next object. */
+  const part = (from: number) => {
+    const cut = from + 4 < all.length;
+    const list = JSON.stringify(all.slice(from, from + 4));
+    return { raw: cut ? list.slice(0, -1) + ',{"ref":"x","requi' : list, cut };
+  };
+
+  it("asks for the rest until the list is complete", async () => {
+    const asked: number[] = [];
+    const out = await askUntilComplete(async (sofar) => {
+      asked.push(sofar.length);
+      return part(sofar.length);
+    });
+    expect(asked).toEqual([0, 4, 8]);
+    expect(out).toEqual({ items: all, cut: false });
+  });
+
+  it("keeps the rows and reports the gap when a later round fails", async () => {
+    const out = await askUntilComplete(async (sofar) => {
+      if (sofar.length) throw new Error("529");
+      return part(0);
+    });
+    expect(out).toEqual({ items: all.slice(0, 4), cut: true });
+  });
+
+  it("passes on a first failure and a cancel", async () => {
+    await expect(askUntilComplete(async () => { throw new Error("503"); })).rejects.toThrow("503");
+    await expect(
+      askUntilComplete(async (sofar) => {
+        if (sofar.length) throw new DOMException("Aborted", "AbortError");
+        return part(0);
+      }),
+    ).rejects.toThrow("Aborted");
+  });
+
+  it("stops a model that never finishes", async () => {
+    const out = await askUntilComplete(async () => part(0));
+    expect(out.cut).toBe(true);
+  });
+
+  it("sends Claude its own first part back when it asks for the rest", async () => {
+    const sent: any[] = [];
+    vi.stubGlobal("fetch", async (_: unknown, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      const p = part(sent.length === 1 ? 0 : 8);
+      return Response.json({
+        content: [{ type: "text", text: p.raw }],
+        stop_reason: p.cut ? "max_tokens" : "end_turn",
+      });
+    });
+    const out = await extractRequirements(new File([], "a.pdf"), "m", false, "scanned", "text");
+    expect(out.items).toHaveLength(6);
+    expect(sent[1].messages.map((m: any) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(JSON.parse(sent[1].messages[1].content)).toEqual(all.slice(0, 4));
   });
 });

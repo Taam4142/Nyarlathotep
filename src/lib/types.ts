@@ -45,6 +45,12 @@ export interface ExtractedItem {
   category?: string;
 }
 
+/** What an AI engine found. `cut`: it stopped too early, so requirements are missing. */
+export interface Extraction {
+  items: ExtractedItem[];
+  cut: boolean;
+}
+
 /** OCR progress callback: (currentPage, totalPages, percentWithinPage?). */
 export type OcrProgress = (
   page: number | null,

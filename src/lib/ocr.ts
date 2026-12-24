@@ -274,7 +274,7 @@ export async function ocrPageWithGemini(
           ],
         },
       ],
-      generationConfig: { temperature: 0, maxOutputTokens: 4096 },
+      generationConfig: { temperature: 0, maxOutputTokens: 16384 },
     }),
   });
   if (!res.ok) {

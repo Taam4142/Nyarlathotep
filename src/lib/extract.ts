@@ -1,7 +1,7 @@
 import { VALID_CATS, mkRow } from "./constants";
 import { fileToBase64 } from "./pdf";
 import { fetchWithRetry } from "./net";
-import type { ExtractedItem, PdfType, Row } from "./types";
+import type { ExtractedItem, Extraction, PdfType, Row } from "./types";
 import { matchClauseRef } from "./clauseref";
 import { isPageFurniture } from "./furniture";
 
@@ -75,6 +75,43 @@ export function parseJsonArray(raw: string): ExtractedItem[] {
   throw new Error(
     "Could not parse the extraction result — the model may have returned prose instead of JSON. Try again or switch models.",
   );
+}
+
+/** Far more than a real TOR needs; the stop for a model that never finishes. */
+const MAX_ROUNDS = 8;
+
+const goOnPrompt = (items: ExtractedItem[]) =>
+  `Your list stopped after ${items.length} requirements; the last one was ref "${items[items.length - 1].ref}". Go on with the next requirement. Return only the rest, as a JSON array.`;
+
+/**
+ * Ask an AI engine until its list is complete.
+ *
+ * One answer has a token limit. parseJsonArray saves the complete objects of an
+ * answer that ran into it (RISK_REVIEW R3) — but the rest of the document was
+ * then missing, and nothing said so: 37 of 120 requirements arrived in a test.
+ * So the engine is asked for the rest until it ends by itself. When that fails,
+ * the rows so far are kept and `cut` tells the caller to say what is missing.
+ */
+export async function askUntilComplete(
+  ask: (sofar: ExtractedItem[]) => Promise<{ raw: string; cut: boolean }>,
+): Promise<Extraction> {
+  const items: ExtractedItem[] = [];
+  let cut = false;
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    try {
+      const answer = await ask(items);
+      const found = parseJsonArray(answer.raw);
+      items.push(...found);
+      cut = answer.cut;
+      if (!cut || found.length === 0) break;
+    } catch (e) {
+      // Nothing yet, or the user cancelled: that is the outcome. Later rounds
+      // must not take away what the earlier ones found (and were paid for).
+      if (!items.length || (e as { name?: string })?.name === "AbortError") throw e;
+      return { items, cut: true };
+    }
+  }
+  return { items, cut };
 }
 
 /** The marker both extraction paths insert between pages. */
@@ -181,7 +218,7 @@ export async function extractRequirements(
   pdfType: PdfType,
   ocrText: string | null,
   signal?: AbortSignal,
-): Promise<ExtractedItem[]> {
+): Promise<Extraction> {
   const sp = buildSystemPrompt(withTranslation, pdfType === "scanned");
 
   let messages: any;
@@ -215,24 +252,39 @@ export async function extractRequirements(
     ];
   }
 
-  const res = await fetchWithRetry("/api/claude", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model, max_tokens: 4000, system: sp, messages }),
-    signal,
+  const found = await askUntilComplete(async (sofar) => {
+    const res = await fetchWithRetry("/api/claude", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        max_tokens: 16000,
+        system: sp,
+        messages: sofar.length
+          ? [
+              ...messages,
+              { role: "assistant", content: JSON.stringify(sofar) },
+              { role: "user", content: goOnPrompt(sofar) },
+            ]
+          : messages,
+      }),
+      signal,
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e?.error?.message || `Claude API ${res.status}`);
+    }
+    const data = await res.json();
+    return {
+      raw: data.content?.find((b: any) => b.type === "text")?.text || "[]",
+      cut: data.stop_reason === "max_tokens",
+    };
   });
-  if (!res.ok) {
-    const e = await res.json().catch(() => ({}));
-    throw new Error(e?.error?.message || `Claude API ${res.status}`);
-  }
-  const data = await res.json();
-  const raw = data.content?.find((b: any) => b.type === "text")?.text || "[]";
-  const parsed = parseJsonArray(raw);
-  if (!Array.isArray(parsed) || parsed.length === 0)
+  if (!found.items.length)
     throw new Error(
       "No requirements found. PDF may have no structured text layer.",
     );
-  return parsed;
+  return found;
 }
 
 export function buildGeminiPrompt(
@@ -281,7 +333,7 @@ export async function extractWithGemini(
   pdfType: PdfType,
   ocrText: string | null,
   signal?: AbortSignal,
-): Promise<ExtractedItem[]> {
+): Promise<Extraction> {
   const prompt = buildGeminiPrompt(withTranslation, pdfType === "scanned");
   // Key goes in the x-goog-api-key header, not the URL (RISK_REVIEW R7) — a
   // key in a query string can land in server/proxy access logs and browser
@@ -311,34 +363,45 @@ export async function extractWithGemini(
     ];
   }
 
-  const res = await fetchWithRetry(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": geminiKey,
-    },
-    body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens: 8192,
-        // Pin the response to JSON so Gemini stops wrapping output in prose
-        // (which then trips the parser) — RISK_REVIEW R11.
-        responseMimeType: "application/json",
+  const found = await askUntilComplete(async (sofar) => {
+    const res = await fetchWithRetry(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": geminiKey,
       },
-    }),
-    signal,
+      body: JSON.stringify({
+        contents: sofar.length
+          ? [
+              { role: "user", parts },
+              { role: "model", parts: [{ text: JSON.stringify(sofar) }] },
+              { role: "user", parts: [{ text: goOnPrompt(sofar) }] },
+            ]
+          : [{ role: "user", parts }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 32768,
+          // Pin the response to JSON so Gemini stops wrapping output in prose
+          // (which then trips the parser) — RISK_REVIEW R11.
+          responseMimeType: "application/json",
+        },
+      }),
+      signal,
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e?.error?.message || `Gemini API ${res.status}`);
+    }
+    const data = await res.json();
+    const first = data.candidates?.[0];
+    return {
+      raw: first?.content?.parts?.[0]?.text || "[]",
+      cut: first?.finishReason === "MAX_TOKENS",
+    };
   });
-  if (!res.ok) {
-    const e = await res.json().catch(() => ({}));
-    throw new Error(e?.error?.message || `Gemini API ${res.status}`);
-  }
-  const data = await res.json();
-  const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-  const parsed = parseJsonArray(raw);
-  if (!Array.isArray(parsed) || parsed.length === 0)
+  if (!found.items.length)
     throw new Error("No requirements found in Gemini response.");
-  return parsed;
+  return found;
 }
 
 /**

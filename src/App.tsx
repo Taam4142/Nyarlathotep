@@ -1580,7 +1580,7 @@ function App() {
                     signal,
                     body: JSON.stringify({
                       model,
-                      max_tokens: 2000,
+                      max_tokens: 16000, // a full Thai page needs more than 2,000
                       messages: [
                         {
                           role: "user",
@@ -1667,7 +1667,7 @@ function App() {
             setLoadMsg("Extracting requirements...");
             setLoadPct(pdfType === "digital" ? 20 : 75);
 
-            let parsed;
+            let found;
             if (aiEngine === "gemini") {
               if (!geminiKey) {
                 setError("Gemini API key is required.");
@@ -1675,7 +1675,7 @@ function App() {
                 return;
               }
               setLoadSub(`Using ${geminiModel}`);
-              parsed = await extractWithGemini(
+              found = await extractWithGemini(
                 pdfFile,
                 geminiKey,
                 geminiModel,
@@ -1686,7 +1686,7 @@ function App() {
               );
             } else {
               setLoadSub(`Using ${claudeModelShort(model)} via proxy`);
-              parsed = await extractRequirements(
+              found = await extractRequirements(
                 pdfFile,
                 model,
                 showTr,
@@ -1699,9 +1699,15 @@ function App() {
             setLoadPct(95);
             setLoadMsg("Validating...");
             setLoadSub("");
-            const mapped = validateAndMap(parsed, showTr, pdfFile?.name);
+            const mapped = validateAndMap(found.items, showTr, pdfFile?.name);
             putRows(mapped);
             setLoadPct(100);
+            if (found.cut) {
+              const last = found.items[found.items.length - 1];
+              setError(
+                `The AI stopped after “${last.ref || found.items.length}”. The requirements after it are missing in the matrix. Split the PDF, or use another engine.`,
+              );
+            }
             const warned = mapped.filter((r) => r._warn).length;
             if (warned > 0) {
               setWarning(
