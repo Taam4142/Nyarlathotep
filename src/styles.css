@@ -1929,6 +1929,12 @@
         .sidebar.open {
           transform: translateX(0);
         }
+        /* The whole drawer scrolls, so the library needs no scroll box of its own.
+           What was left for it was 20px high on a phone, for twelve answers. */
+        .lib-scroll {
+          flex: none;
+          overflow: visible;
+        }
 
         /* The top bar wrapped to 5 rows (200px tall) at 375px because three
            controls carry hard pixel widths -- project 220, verified-by 160,
