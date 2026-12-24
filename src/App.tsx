@@ -825,6 +825,9 @@ function SortableRow({
   );
 }
 
+/** "1 row", "25 rows" */
+const nRows = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
+
 function App() {
         // Restore the last session from this browser (F1 persistence).
         const [persisted] = useState(() => readLocal());
@@ -889,6 +892,9 @@ function App() {
         const fileRef = useRef<HTMLInputElement>(null);
         const tableRef = useRef<HTMLDivElement>(null);
         const abortRef = useRef(null);
+        // The rows of the last extraction. While `rows` is still this very array,
+        // nobody has changed anything and there is no work to lose.
+        const extractedRows = useRef(null);
 
         // ── Undo/redo (F5) ─────────────────────────────────────────────────
         // Snapshot = { rows, project, verifiedBy }. Discrete actions snapshot
@@ -1184,6 +1190,14 @@ function App() {
 
         const doExtract = async ({ forceOcr = false } = {}) => {
           if (!pdfFile) return;
+          if (
+            rows.length &&
+            rows !== extractedRows.current &&
+            !window.confirm(
+              `This replaces the matrix (${nRows(rows.length)}), with every status and remark. Undo brings it back.`,
+            )
+          )
+            return;
           setLoading(true);
           setError(null);
           setWarning(null);
@@ -1193,6 +1207,22 @@ function App() {
           const ctrl = new AbortController();
           abortRef.current = ctrl;
           const signal = ctrl.signal;
+
+          // The finished rows, as ONE step of Undo. The state before comes from
+          // undoRef and not from this closure, which is as old as the click.
+          const putRows = (mapped) => {
+            // A cancel can come while the last page is being read.
+            if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+            const { rows: before, project, verifiedBy } = undoRef.current;
+            if (before.length)
+              setHist((h) => recordHistory(h, { rows: before, project, verifiedBy }));
+            lastEditKey.current = null;
+            extractedRows.current = mapped;
+            setRows(mapped);
+            setSelectedRow(null);
+            setFilter("all");
+            setQuery("");
+          };
 
           // Digital-PDF fast path: prefer the PDF's exact embedded text layer
           // over OCR when it's digital and looks trustworthy (guarded). Returns
@@ -1224,7 +1254,7 @@ function App() {
               );
               return false;
             }
-            setRows(
+            putRows(
               parsed.map((it) =>
                 mkRow({
                   ref: it.ref,
@@ -1292,7 +1322,7 @@ function App() {
                   source: pdfFile?.name,
                 }),
               );
-              setRows(mapped);
+              putRows(mapped);
               setLoadPct(100);
               // Names the rows actually at risk and why. Tesseract corrupts Thai
               // numerals while reporting high confidence, so "review the Thai"
@@ -1344,7 +1374,7 @@ function App() {
                   source: pdfFile?.name,
                 }),
               );
-              setRows(mapped);
+              putRows(mapped);
               setLoadPct(100);
               setWarning(
                 "Typhoon OCR done. Rows were split heuristically — review the clause boundaries, then adjust. For AI-structured rows, use Typhoon as the OCR feeder with the Claude or Gemini engine.",
@@ -1395,7 +1425,7 @@ function App() {
                   source: pdfFile?.name,
                 }),
               );
-              setRows(mapped);
+              putRows(mapped);
               setLoadPct(100);
               setWarning(
                 "OpenThai OCR done. Rows were split heuristically — review the clause boundaries, then adjust. For AI-structured rows, use OpenThai as the OCR feeder with the Claude or Gemini engine.",
@@ -1445,7 +1475,7 @@ function App() {
                   source: pdfFile?.name,
                 }),
               );
-              setRows(mapped);
+              putRows(mapped);
               setLoadPct(100);
               setWarning(
                 "Extracted the PDF's embedded text exactly (no AI). Each line is a row — review the boundaries and adjust. For AI-structured requirement rows, switch to Claude or Gemini.",
@@ -1654,7 +1684,7 @@ function App() {
             setLoadMsg("Validating...");
             setLoadSub("");
             const mapped = validateAndMap(parsed, showTr, pdfFile?.name);
-            setRows(mapped);
+            putRows(mapped);
             setLoadPct(100);
             const warned = mapped.filter((r) => r._warn).length;
             if (warned > 0) {

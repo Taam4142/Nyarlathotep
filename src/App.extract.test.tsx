@@ -54,4 +54,26 @@ describe("choosing a PDF and extracting it", () => {
     await load(user, "tor-again.pdf");
     expect(remarks()[0]).toHaveValue("my work");
   });
+
+  it("asks before Extract replaces work, and one Undo brings it back", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<App />);
+    await load(user);
+    await user.click(extractButton());
+    await finished();
+    expect(confirm).not.toHaveBeenCalled(); // an empty matrix: nothing to lose
+    await user.type(remarks()[0], "my work");
+
+    await user.click(extractButton());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(remarks()[0]).toHaveValue("my work");
+
+    confirm.mockReturnValue(true);
+    await user.click(extractButton());
+    await finished();
+    expect(remarks()[0]).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(remarks()[0]).toHaveValue("my work");
+  });
 });
