@@ -3,7 +3,7 @@ import { fileToBase64 } from "./pdf";
 import { fetchWithRetry } from "./net";
 import type { ExtractedItem, Extraction, PdfType, Row } from "./types";
 import { matchClauseRef } from "./clauseref";
-import { isPageFurniture } from "./furniture";
+import { isPageFurniture, PAGE_BREAK_LINE } from "./furniture";
 
 export function isLikelyTranslated(txt: string): boolean {
   return !/[฀-๿]/.test(txt) && txt.trim().length > 0;
@@ -113,9 +113,6 @@ export async function askUntilComplete(
   }
   return { items, cut };
 }
-
-/** The marker both extraction paths insert between pages. */
-const PAGE_BREAK_LINE = "--- PAGE BREAK ---";
 
 /**
  * No-AI fallback: split raw OCR text into requirement rows, **one row per line**

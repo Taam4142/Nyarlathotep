@@ -80,11 +80,32 @@ export function isPageFurniture(line: string): boolean {
   const letters = count(text, THAI_LETTER) + count(text, LATIN_LETTER);
   return letters < MIN_LETTERS && DASHED_NUMBER.test(text);
 }
+
+/** The marker both extraction paths insert between pages. */
+export const PAGE_BREAK_LINE = "--- PAGE BREAK ---";
+
+/** The lines of each page, trimmed, without the empty ones. */
+const linesByPage = (rawText: string): string[][] =>
+  rawText
+    .split(PAGE_BREAK_LINE)
+    .map((page) => page.split("\n").map((l) => l.trim()).filter(Boolean));
+
 /** How many lines of a raw extracted text are page furniture. */
 export function countPageFurniture(rawText: string): number {
-  return rawText
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && l !== "--- PAGE BREAK ---")
-    .filter(isPageFurniture).length;
+  return linesByPage(rawText).flat().filter(isPageFurniture).length;
+}
+
+/** A page that says something has more letters than this; a stamp can leave a few. */
+const MIN_PAGE_LETTERS = 10;
+
+/**
+ * Pages (from 1) without text: a scan or a picture inside a digital PDF, often a
+ * signed appendix. detectPDFType looks at the whole file, so such a PDF counts
+ * as digital and these pages were left out without a word.
+ */
+export function emptyPages(rawText: string): number[] {
+  return linesByPage(rawText).flatMap((lines, i) => {
+    const text = lines.filter((l) => !isPageFurniture(l)).join("");
+    return count(text, /[A-Za-z0-9\u0E00-\u0E7F]/g) < MIN_PAGE_LETTERS ? [i + 1] : [];
+  });
 }

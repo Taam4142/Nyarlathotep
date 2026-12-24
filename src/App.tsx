@@ -21,7 +21,7 @@ import {
   ocrPageWithGemini,
 } from "./lib/ocr";
 import { browserOcrWarning } from "./lib/ocrtrust";
-import { countPageFurniture } from "./lib/furniture";
+import { countPageFurniture, emptyPages } from "./lib/furniture";
 import {
   extractRequirements,
   extractWithGemini,
@@ -1229,11 +1229,21 @@ function App() {
 
           // Said after every extraction: what is NOT in the matrix. A row that is
           // missing without a word is the one mistake a reviewer cannot see.
+          const emptyNote = (text) => {
+            const p = emptyPages(text);
+            if (!p.length) return "";
+            return p.length === 1
+              ? ` ⚠ Page ${p[0]} has no text (a scan or a picture). Nothing of it is in the matrix.`
+              : ` ⚠ Pages ${p.join(", ")} have no text (scans or pictures). Nothing of them is in the matrix.`;
+          };
           const leftOutNote = (text) => {
             const n = countPageFurniture(text);
-            return n
-              ? ` ${n} ${n === 1 ? "line was" : "lines were"} left out (page numbers, signatures).`
-              : "";
+            return (
+              emptyNote(text) +
+              (n
+                ? ` ${n} ${n === 1 ? "line was" : "lines were"} left out (page numbers, signatures).`
+                : "")
+            );
           };
 
           // Digital-PDF fast path: prefer the PDF's exact embedded text layer
@@ -1279,7 +1289,7 @@ function App() {
               ),
             );
             setLoadPct(100);
-            setInfo(
+            (emptyPages(dText).length ? setWarning : setInfo)(
               "Digital PDF — read its exact text layer instantly, skipping OCR (lossless, free). If the Thai looks garbled, re-run with OCR." +
                 leftOutNote(dText),
             );
@@ -1709,9 +1719,13 @@ function App() {
               );
             }
             const warned = mapped.filter((r) => r._warn).length;
+            // Pages where OCR found nothing: the AI never saw them.
+            const empty = ocrText ? emptyNote(ocrText).trim() : "";
+            if (empty) setWarning(empty);
             if (warned > 0) {
               setWarning(
-                `${warned} requirement${warned > 1 ? "s" : ""} appear to be translated rather than verbatim Thai — highlighted rows need review.`,
+                `${warned} requirement${warned > 1 ? "s" : ""} appear to be translated rather than verbatim Thai — highlighted rows need review.` +
+                  (empty && ` ${empty}`),
               );
             }
             setTimeout(() => {
@@ -2248,6 +2262,17 @@ function App() {
               </select>
             )}
           </>
+        );
+
+        // Offered beside the message about the text layer, blue or yellow.
+        const ocrAgain = ocrFallback && !loading && (
+          <button
+            className="alert-action"
+            onClick={() => doExtract({ forceOcr: true })}
+            title="Ignore the text layer and OCR the pages instead"
+          >
+            Re-run with {ocrFallback} OCR
+          </button>
         );
 
         return (
@@ -3274,6 +3299,7 @@ function App() {
                   <div className="alert alert-warn" role="status" aria-live="polite">
                     <span className="alert-icon">⚠</span>
                     <div className="alert-body">{warning}</div>
+                    {!info && ocrAgain}
                     <button
                       className="alert-dismiss"
                       onClick={() => setWarning(null)}
@@ -3286,15 +3312,7 @@ function App() {
                   <div className="alert alert-info" role="status" aria-live="polite">
                     <span className="alert-icon">ℹ</span>
                     <div className="alert-body">{info}</div>
-                    {ocrFallback && !loading && (
-                      <button
-                        className="alert-action"
-                        onClick={() => doExtract({ forceOcr: true })}
-                        title="Ignore the text layer and OCR the pages instead"
-                      >
-                        Re-run with {ocrFallback} OCR
-                      </button>
-                    )}
+                    {ocrAgain}
                     <button
                       className="alert-dismiss"
                       onClick={() => {

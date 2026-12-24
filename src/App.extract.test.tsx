@@ -76,4 +76,15 @@ describe("choosing a PDF and extracting it", () => {
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(remarks()[0]).toHaveValue("my work");
   });
+
+  it("says which pages of a digital PDF have no text, and offers OCR", async () => {
+    pdf.text = "1.1 ตู้ควบคุมไฟฟ้า\n--- PAGE BREAK ---\n\n--- PAGE BREAK ---\n1.2 สายไฟและท่อร้อยสาย";
+    const user = userEvent.setup();
+    render(<App />);
+    await load(user);
+    await user.click(extractButton());
+    await finished();
+    expect(screen.getByText(/Page 2 has no text/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Re-run with Typhoon OCR" })).toBeInTheDocument();
+  });
 });

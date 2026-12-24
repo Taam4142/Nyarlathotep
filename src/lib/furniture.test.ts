@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isPageFurniture, countPageFurniture } from "./furniture";
+import { isPageFurniture, countPageFurniture, emptyPages } from "./furniture";
 
 describe("isPageFurniture", () => {
   // Lines taken verbatim from a real scanned AMR TOR, OCR damage included.
@@ -78,5 +78,17 @@ it('never drops a line that opens a clause ref or bullet, however short', () => 
   it("still drops real page numbers and signature lines", () => {
     for (const s of ["หน้า 3 จาก 24", "หน้า 3/24", "Page 3 of 24", "-๑๕-", "ลงชื่อ ........ กรรมการ", "(นายสมชาย ใจดี) ประธานกรรมการ"])
       expect([s, isPageFurniture(s)]).toEqual([s, true]);
+  });
+});
+
+describe("emptyPages", () => {
+  const doc = (...pages: string[]) => pages.join("\n\n--- PAGE BREAK ---\n\n");
+
+  it("finds pages without text, also when only the page number is there", () => {
+    expect(emptyPages(doc("1.1 ตู้ควบคุมไฟฟ้า", "", "- ๓ -\nหน้า 3 จาก 4", "1.2 สายไฟและท่อร้อยสาย"))).toEqual([2, 3]);
+  });
+
+  it("is empty for a document where every page has text", () => {
+    expect(emptyPages(doc("1.1 ตู้ควบคุมไฟฟ้า", "1.2 สายไฟและท่อร้อยสาย"))).toEqual([]);
   });
 });
