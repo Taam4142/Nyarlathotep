@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { fetchWithRetry, apiErrorMessage } from "./net";
+import { fetchWithRetry, apiErrorMessage, plainError } from "./net";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -131,5 +131,23 @@ describe("apiErrorMessage", () => {
     expect(
       apiErrorMessage({ error: { message: "specific" }, detail: "generic" }, "f"),
     ).toBe("specific");
+  });
+});
+
+describe("plainError", () => {
+  it.each([
+    ["Failed to fetch", /No connection/],
+    ["Claude API 413", /too big/],
+    ["Request too large", /too big/],
+    ["Origin not allowed", /ALLOWED_ORIGINS/],
+    ["Rate limit exceeded: 20 per 1 minute", /Wait a minute/],
+    ["Typhoon OCR API 503", /service has a problem/],
+    ["An error occurred during model processing", /service has a problem/],
+  ])("%s", (message, says) => expect(plainError(new Error(message))).toMatch(says));
+
+  it("passes on a message that it does not know", () => {
+    const m = "IAPP_API_KEY is not set in Cloudflare Pages env vars.";
+    expect(plainError(new Error(m))).toBe(m);
+    expect(plainError(null)).toBe("Extraction failed.");
   });
 });

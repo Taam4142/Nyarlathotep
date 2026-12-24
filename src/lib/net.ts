@@ -116,3 +116,23 @@ export function apiErrorMessage(body: unknown, fallback: string): string {
   );
   return found ? found.trim() : fallback;
 }
+
+/**
+ * What went wrong, in words that say what to do. Browsers and services write
+ * their messages for developers ("Failed to fetch", "Claude API 413"). One that
+ * is not known here is passed on as it is.
+ */
+export function plainError(err: unknown, fallback = "Extraction failed."): string {
+  const m = String((err as { message?: unknown } | null)?.message ?? "").trim();
+  if (/failed to fetch|networkerror|load failed/i.test(m))
+    return "No connection. Check your internet, then press Extract again.";
+  if (/request too large|\b413\b/i.test(m))
+    return "This PDF is too big for this engine (limit: about 6 MB). Typhoon sends one page at a time, so it can read it. Or split the PDF.";
+  if (/origin not allowed/i.test(m))
+    return "The server does not accept this web address. Add it to ALLOWED_ORIGINS in Cloudflare Pages.";
+  if (/rate limit|quota|\b429\b/i.test(m))
+    return `A limit of the service is reached (${m}). Wait a minute, then press Extract again.`;
+  if (/(?:API|Vision) 5\d\d\b|internal server|overloaded|error occurred/i.test(m))
+    return `The service has a problem (${m}). Try again in some minutes, or use another engine.`;
+  return m || fallback;
+}

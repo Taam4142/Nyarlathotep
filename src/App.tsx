@@ -39,7 +39,7 @@ import {
   EXTRACTION_ENGINES,
   OCR_FEEDERS,
 } from "./lib/models";
-import { fetchWithRetry, apiErrorMessage } from "./lib/net";
+import { fetchWithRetry, apiErrorMessage, plainError } from "./lib/net";
 import { createEtaTracker, TESSERACT_MS_PER_PAGE } from "./lib/eta";
 import { cleanModelMarkdown, poolMarkdownEvidence } from "./lib/markdown";
 import { isRowNavEvent, nextCellTarget } from "./lib/cellnav";
@@ -1189,8 +1189,9 @@ function App() {
         };
 
         const handleFile = useCallback(async (file) => {
-          if (!file || file.type !== "application/pdf") {
-            setError("Please select a PDF file.");
+          if (!file) return; // the file window was closed without a choice
+          if (file.type !== "application/pdf") {
+            setError(`“${file.name}” is not a PDF. Save it as a PDF first.`);
             return;
           }
           // The rows stay: only Extract replaces them. The PDF is not saved with the
@@ -1222,7 +1223,9 @@ function App() {
             }
           } catch (e) {
             setError(
-              "Could not read PDF. Try re-saving as PDF/A or printing to PDF.",
+              e?.name === "PasswordException"
+                ? "This PDF has a password. Open it, print it to a new PDF, and use that one."
+                : "Could not read PDF. Try re-saving as PDF/A or printing to PDF.",
             );
           } finally {
             setLoading(false);
@@ -1704,7 +1707,7 @@ function App() {
                   if (!res.ok) {
                     const e = await res.json().catch(() => ({}));
                     throw new Error(
-                      e?.error?.message || `Claude Vision ${res.status}`,
+                      apiErrorMessage(e, `Claude Vision ${res.status}`),
                     );
                   }
                   const data = await res.json();
@@ -1826,7 +1829,7 @@ function App() {
             if (e?.name === "AbortError") {
               setInfo("Extraction cancelled." + kept);
             } else {
-              setError((e.message || "Extraction failed.") + kept);
+              setError(plainError(e).replace(/[^.!?]$/, "$&.") + kept);
             }
             setLoading(false);
             setLoadPct(null);

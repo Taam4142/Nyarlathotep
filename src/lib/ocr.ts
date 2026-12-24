@@ -288,9 +288,9 @@ export async function ocrPDFVision(
     const data = await res.json().catch(() => ({}));
     const perr = data.responses?.[0]?.error;
     if (!res.ok || data.error || perr) {
-      const msg =
-        data.error?.message || perr?.message || `Vision API ${res.status}`;
-      throw new Error(msg);
+      throw new Error(
+        perr?.message || apiErrorMessage(data, `Vision API ${res.status}`),
+      );
     }
     const txt = data.responses?.[0]?.fullTextAnnotation?.text || "";
     texts.push((done[p - 1] = txt));
@@ -331,7 +331,7 @@ export async function ocrPageWithGemini(
   }, OCR_RETRY);
   if (!res.ok) {
     const e = await res.json().catch(() => ({}));
-    throw new Error(e?.error?.message || `Gemini Vision API ${res.status}`);
+    throw new Error(apiErrorMessage(e, `Gemini Vision API ${res.status}`));
   }
   const data = await res.json();
   // Returns RAW text — deliberately not cleaned here. This is a language

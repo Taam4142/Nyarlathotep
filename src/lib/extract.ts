@@ -1,6 +1,6 @@
 import { VALID_CATS, mkRow } from "./constants";
 import { fileToBase64 } from "./pdf";
-import { fetchWithRetry } from "./net";
+import { fetchWithRetry, apiErrorMessage } from "./net";
 import type { ExtractedItem, Extraction, PdfType, Row } from "./types";
 import { matchClauseRef } from "./clauseref";
 import { bodyLines } from "./furniture";
@@ -274,7 +274,7 @@ export async function extractRequirements(
     });
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
-      throw new Error(e?.error?.message || `Claude API ${res.status}`);
+      throw new Error(apiErrorMessage(e, `Claude API ${res.status}`));
     }
     const data = await res.json();
     return {
@@ -392,7 +392,7 @@ export async function extractWithGemini(
     });
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
-      throw new Error(e?.error?.message || `Gemini API ${res.status}`);
+      throw new Error(apiErrorMessage(e, `Gemini API ${res.status}`));
     }
     const data = await res.json();
     const first = data.candidates?.[0];
