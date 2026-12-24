@@ -267,7 +267,8 @@ function HelpModal({ open, onClose }) {
           <ul className="help-list">
             <li>
               <strong>Status &amp; remarks</strong> — set each row's compliance
-              status (Comply / Partial / Not Comply / N/A) and notes.
+              status (Not checked / Comply / Partial / Not Comply / N/A) and
+              notes. A row that is not checked gets no name and no date in Excel.
             </li>
             <li>
               <strong>Add · insert · reorder · delete</strong> — “+ Row” adds at
@@ -1000,7 +1001,7 @@ function App() {
           commit();
           setRows((p) => {
             const i = p.findIndex((row) => row.id === id);
-            const nr = mkRow({ status: i >= 0 ? p[i].status : "comply" });
+            const nr = mkRow({ status: i >= 0 ? p[i].status : "open" });
             return insertAfterId(p, id, nr);
           });
         };
@@ -1285,7 +1286,6 @@ function App() {
                   ref: it.ref,
                   requirement: it.requirement,
                   category: it.category || "General",
-                  status: "comply",
                   page: it.page,
                   source: pdfFile?.name,
                 }),
@@ -1345,7 +1345,6 @@ function App() {
                   ref: it.ref,
                   requirement: it.requirement,
                   category: it.category || "General",
-                  status: "comply",
                   page: it.page,
                   source: pdfFile?.name,
                 }),
@@ -1397,7 +1396,6 @@ function App() {
                   ref: it.ref,
                   requirement: it.requirement,
                   category: it.category || "General",
-                  status: "comply",
                   page: it.page,
                   source: pdfFile?.name,
                 }),
@@ -1449,7 +1447,6 @@ function App() {
                   ref: it.ref,
                   requirement: it.requirement,
                   category: it.category || "General",
-                  status: "comply",
                   page: it.page,
                   source: pdfFile?.name,
                 }),
@@ -1501,7 +1498,6 @@ function App() {
                   ref: it.ref,
                   requirement: it.requirement,
                   category: it.category || "General",
-                  status: "comply",
                   page: it.page,
                   source: pdfFile?.name,
                 }),
@@ -2107,9 +2103,12 @@ function App() {
             const { downloadMatrix } = await import("./lib/xlsx");
             await downloadMatrix({ rows, project, showTr, showCat, verifiedBy });
             setInfo(
-              verifiedBy.trim()
+              (verifiedBy.trim()
                 ? `Exported .xlsx — “Verified By” pre-filled with “${verifiedBy.trim()}” and today's date. Thai is set to “TH Sarabun New”.`
-                : "Exported .xlsx — tip: set “Verified by” in the top bar to pre-fill the sign-off columns. Thai is set to “TH Sarabun New”.",
+                : "Exported .xlsx — tip: set “Verified by” in the top bar to pre-fill the sign-off columns. Thai is set to “TH Sarabun New”.") +
+                (stats.open
+                  ? ` ${nRows(stats.open)} ${stats.open === 1 ? "is" : "are"} not checked yet and not signed.`
+                  : ""),
             );
           } catch (e) {
             setError(e?.message || "Export failed.");
@@ -2119,6 +2118,7 @@ function App() {
         const stats = useMemo(
           () => ({
             total: rows.length,
+            open: rows.filter((r) => r.status === "open").length,
             comply: rows.filter((r) => r.status === "comply").length,
             partial: rows.filter((r) => r.status === "partial").length,
             notcomply: rows.filter((r) => r.status === "notcomply").length,
@@ -3356,6 +3356,7 @@ function App() {
                         <span className="stat-val">{stats.total}</span>
                       </div>
                       {[
+                        ["open", "Not checked"],
                         ["comply", "Comply"],
                         ["partial", "Partial"],
                         ["notcomply", "Not Comply"],
@@ -3387,6 +3388,7 @@ function App() {
                     <div className="filters">
                       {[
                         ["all", "All", "f-all"],
+                        ["open", "Not checked", "f-open"],
                         ["comply", "Comply", "f-comply"],
                         ["partial", "Partial", "f-partial"],
                         ["notcomply", "Not Comply", "f-notcomply"],

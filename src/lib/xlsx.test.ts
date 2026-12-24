@@ -191,4 +191,21 @@ describe("matrixToWorkbook — Page column alignment", () => {
     const reqCol = colIndex(ws, "Requirement / Specification");
     expect(dataRow(ws).getCell(reqCol).alignment?.horizontal).toBeUndefined();
   });
+
+  it("signs only rows that someone checked", () => {
+    const rows = [mkRow({ status: "open" }), mkRow({ status: "comply" })];
+    const ws = matrixToWorkbook({
+      rows,
+      project: "P",
+      showTr: false,
+      showCat: false,
+      verifiedBy: "Somchai",
+      date: "2026-12-24",
+    }).worksheets[0];
+    const at = headerRowNumber(ws);
+    // Item, Reference, Requirement, Status, Remarks, Verified By, Date
+    const signOff = (n: number) => [4, 6, 7].map((c) => ws.getRow(at + n).getCell(c).value);
+    expect(signOff(1)).toEqual(["Not checked", "", ""]);
+    expect(signOff(2)).toEqual(["Comply", "Somchai", "2026-12-24"]);
+  });
 });

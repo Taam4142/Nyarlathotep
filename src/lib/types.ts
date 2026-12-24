@@ -1,4 +1,5 @@
-export type Status = "comply" | "partial" | "notcomply" | "na";
+/** "open": nobody has checked this row yet. Every new row starts there. */
+export type Status = "open" | "comply" | "partial" | "notcomply" | "na";
 
 export type PdfType = "digital" | "scanned";
 

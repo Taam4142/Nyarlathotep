@@ -117,7 +117,14 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
     arr.push(row.requirement);
     if (showTr) arr.push(row.translation);
     if (showCat) arr.push(row.category);
-    arr.push(STATUS_LABELS[row.status] || row.status, row.remarks, verifiedBy, date);
+    // The name and the date say that someone checked this row.
+    const checked = row.status !== "open";
+    arr.push(
+      STATUS_LABELS[row.status] || row.status,
+      row.remarks,
+      checked ? verifiedBy : "",
+      checked ? date : "",
+    );
     const r = ws.addRow(arr);
     r.font = { name: THAI_FONT, size: 14 };
     r.alignment = { vertical: "top", wrapText: true };

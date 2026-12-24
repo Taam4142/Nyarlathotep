@@ -100,4 +100,14 @@ describe("choosing a PDF and extracting it", () => {
     expect(screen.getByText(/damaged in it, as in “จานวน”.*use Typhoon/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Re-run/ })).not.toBeInTheDocument();
   });
+
+  it("starts every extracted row as Not checked", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await load(user);
+    await user.click(extractButton());
+    await finished();
+    for (const status of screen.getAllByLabelText("Compliance status"))
+      expect(status).toHaveValue("open");
+  });
 });

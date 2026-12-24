@@ -15,6 +15,7 @@ export const VALID_CATS = [
 ];
 
 export const STATUS_OPTS: { v: Status; l: string }[] = [
+  { v: "open", l: "○ Not checked" },
   { v: "comply", l: "✓ Comply" },
   { v: "partial", l: "~ Partial" },
   { v: "notcomply", l: "✗ Not Comply" },
@@ -22,6 +23,7 @@ export const STATUS_OPTS: { v: Status; l: string }[] = [
 ];
 
 export const STATUS_LABELS: Record<Status, string> = {
+  open: "Not checked",
   comply: "Comply",
   partial: "Partially Comply",
   notcomply: "Not Comply",
@@ -29,6 +31,7 @@ export const STATUS_LABELS: Record<Status, string> = {
 };
 
 export const STATUS_CLASS: Record<Status, string> = {
+  open: "sts-open",
   comply: "sts-comply",
   partial: "sts-partial",
   notcomply: "sts-notcomply",
@@ -36,6 +39,7 @@ export const STATUS_CLASS: Record<Status, string> = {
 };
 
 export const STAT_COLORS: Record<Status, string> = {
+  open: "#94a3b8",
   comply: "#22c55e",
   partial: "#f0a500",
   notcomply: "#ef4444",
@@ -125,7 +129,7 @@ export const mkRow = (o: Partial<Row> = {}): Row => ({
   requirement: "",
   translation: "",
   category: "General",
-  status: "comply",
+  status: "open", // the only place that decides this: no engine sets a status
   remarks: "",
   _warn: false,
   ...o,

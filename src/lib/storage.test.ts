@@ -33,7 +33,7 @@ describe("normalizeRow", () => {
 
   it("coerces an invalid status/category and stringifies fields", () => {
     const r = normalizeRow({ ref: 5, requirement: null, category: "Nonsense", status: "bogus" });
-    expect(r.status).toBe("comply");
+    expect(r.status).toBe("open"); // never a claim that nobody made
     expect(r.category).toBe("Other");
     expect(r.ref).toBe("5");
     expect(r.requirement).toBe("");

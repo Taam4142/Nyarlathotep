@@ -424,7 +424,6 @@ export function validateAndMap(
       requirement: req,
       translation: tr,
       category: cat,
-      status: "comply",
       remarks: "",
       _warn: warn,
       source,

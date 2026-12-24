@@ -778,6 +778,7 @@
         color: var(--notcomply);
         background: var(--notcomply-bg);
       }
+      .f-open.on,
       .f-na.on {
         border-color: var(--na-bdr);
         color: var(--na);
@@ -1252,6 +1253,12 @@
         cursor: pointer;
         width: 100%;
         border: 1px solid;
+      }
+      .sts-open {
+        color: var(--na);
+        background: var(--sur1);
+        border-color: var(--bdr3);
+        border-style: dashed;
       }
       .sts-comply {
         color: var(--comply);

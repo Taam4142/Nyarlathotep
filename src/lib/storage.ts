@@ -9,7 +9,7 @@ import { mkRow, VALID_CATS } from "./constants";
 export const STORAGE_KEY = "nyarlathotep:matrix:v1";
 export const SCHEMA_VERSION = 1;
 
-const VALID_STATUS: Status[] = ["comply", "partial", "notcomply", "na"];
+const VALID_STATUS: Status[] = ["open", "comply", "partial", "notcomply", "na"];
 
 export interface Snapshot {
   version: number;
@@ -24,7 +24,7 @@ export interface Snapshot {
 
 /** Coerce an untrusted row-like object into a valid Row with a fresh id. */
 export function normalizeRow(r: any): Row {
-  const status: Status = VALID_STATUS.includes(r?.status) ? r.status : "comply";
+  const status: Status = VALID_STATUS.includes(r?.status) ? r.status : "open";
   const category = VALID_CATS.includes(r?.category)
     ? r.category
     : r?.category
