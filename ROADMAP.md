@@ -3,7 +3,7 @@
 > Where the tool is going. Phased so the low-risk, high-value work lands first. Risk IDs (R1–R13) refer
 > to [`RISK_REVIEW.md`](RISK_REVIEW.md); feature/architecture IDs (F/A) are defined here.
 > Testing procedure + fixtures: [`TESTING.md`](TESTING.md). Accessibility: [`A11Y_PLAN.md`](A11Y_PLAN.md).
-> Last updated 2026-08-21.
+> Last updated 2026-12-24.
 
 ---
 
@@ -244,11 +244,16 @@ unit tests on `buildSystemPrompt`/`buildGeminiPrompt` (6 new) assert both the ne
 of the old rules. See RISK_REVIEW R8 for the full verification detail and what's still unverified (live
 model behaviour against a real injection attempt needs the deployed proxy / a real Gemini key).
 
-### 5. Drop `@ts-nocheck` ⚠️ Believed done until 2026-12-24
+### 5. Drop `@ts-nocheck` ✅ Done 2026-12-24 *(believed done since 2026-08-07)*
 
-> ⚠️ **Correction, 2026-12-24: it is not done.** The comment that was left in its place begins with
-> `@ts-nocheck dropped`, and TypeScript takes that for the switch itself. So `App.tsx` was never checked,
-> and the "0 errors" below say nothing about it. See R17 in [`RISK_REVIEW.md`](RISK_REVIEW.md).
+> ⚠️ **Correction, 2026-12-24.** The text below is from 2026-08-07, when it was **not** done. The comment
+> that was left in place of the switch began with `@ts-nocheck dropped`, and TypeScript takes that for the
+> switch itself. So `App.tsx` was not checked, and the "0 errors" below say nothing about it.
+>
+> **Now it is done.** With the comment reworded, there were **199 errors** under full `strict`: 95 from
+> `useState(null)` and `useRef(null)` without a type, 78 parameters without one, and 26 others. None was a
+> bug. All have their real types now, without `any`, `@ts-ignore` or a new cast, and a planted error is
+> reported. See R17 in [`RISK_REVIEW.md`](RISK_REVIEW.md).
 
 The estimate above (**L**arge effort, **High** risk, phased multi-commit plan) was written *before*
 anyone had actually tried it. Measured instead of assumed: temporarily disabled the pragma and ran
@@ -303,6 +308,9 @@ risks solving a problem that doesn't exist in practice. Must stay extract-only +
 - ~~**Turn on `strict`/`noImplicitAny`**~~ — ✅ **Done 2026-08-20.** Measured 2026-08-19: 5 errors, all in
   `src/App.test.tsx`, zero in application code.**
 
+  > ⚠️ **Correction, 2026-12-24:** `App.tsx` was not checked when this was measured (no. 5). With the
+  > check on, it showed 199 errors on 2026-12-24, so the "100+" that is called wrong below was about right.
+
   This row previously called it "the genuinely large, high-risk undertaking… likely 100+ new errors, phased
   multi-commit work." **That was wrong**, and it was written without measuring — the same mistake the
   `@ts-nocheck` row made before it (estimated Large/High, actually 13 errors and one commit). Measured
@@ -340,7 +348,7 @@ access) stays parked unless a real need surfaces._
 
 ## Shipped
 
-**Drop `@ts-nocheck` from `App.tsx` (2026-08-07):** measured before planning — a dry-run `tsc --noEmit`
+**Drop `@ts-nocheck` from `App.tsx` (2026-08-07, but in effect only since 2026-12-24, see no. 5):** measured before planning — a dry-run `tsc --noEmit`
 with the pragma disabled found **13 errors**, not the "large number" the original estimate assumed, because
 the project's `tsconfig.json` keeps `strict`/`noImplicitAny` off (untouched here). All 13 were one of three
 patterns: three zero-argument `useRef()` calls with no type/initial-value (fixed with proper

@@ -1,12 +1,29 @@
 // Carried over from the single-file app during the Vite + TypeScript migration.
-// @ts-nocheck dropped 2026-08-07 (RISK_REVIEW / ROADMAP #5) — see CHANGELOG for the
-// small set of real fixes that surfaced. Still loosely typed by design: tsconfig
-// keeps `strict`/`noImplicitAny` off, so this checks structural mistakes (refs,
-// state shape) rather than requiring every handler/prop to be annotated. Behavior
-// is unchanged from the pre-migration app.
+//
+// Type-checked under full `strict` since 2026-12-24 (RISK_REVIEW R17). Before that,
+// a comment here BEGAN with `@ts-nocheck` ("... dropped 2026-08-07"). TypeScript
+// obeys that word at the start of a comment whatever follows it, so nothing in this
+// file was checked while `npm run typecheck` was green. Never begin a comment above
+// the imports with it.
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
-import type { CSSProperties } from "react";
-import type { Status } from "./lib/types";
+// Two events are renamed: the browser has types with the same names, and both are
+// used here. React's are for JSX handlers, the browser's for addEventListener.
+import type {
+  ChangeEvent,
+  CSSProperties,
+  DragEvent as ReactDragEvent,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+  RefObject,
+} from "react";
+import type {
+  LibItem,
+  OcrProgress,
+  PageProgress,
+  PdfType,
+  Row,
+  Status,
+} from "./lib/types";
 import {
   pdfjsLib,
   detectPDFType,
@@ -20,6 +37,7 @@ import {
   ocrPDFOpenThai,
   ocrPDFVision,
   ocrPageWithGemini,
+  type PagesDone,
 } from "./lib/ocr";
 import { browserOcrWarning } from "./lib/ocrtrust";
 import { countPageFurniture, emptyPages } from "./lib/furniture";
@@ -64,6 +82,7 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
+  type DragEndEvent,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -83,7 +102,7 @@ import {
 import { assessTextQuality } from "./lib/textquality";
 import { localDate } from "./lib/dates";
 import { matchesQuery, findDuplicateIds } from "./lib/review";
-import { displayRectToSource, normalizeDrag, cropToJpeg } from "./lib/snip";
+import { displayRectToSource, normalizeDrag, cropToJpeg, type Rect } from "./lib/snip";
 import {
   emptyUndo,
   record as recordHistory,
@@ -100,6 +119,7 @@ import {
   matrixToJson,
   matrixFromJson,
   mergeLib,
+  type Saved,
 } from "./lib/storage";
 
 /**
@@ -111,7 +131,7 @@ import {
  * Applying dialog roles unconditionally would mislabel the desktop layout.
  * The query string comes from lib/breakpoints so it cannot drift from the CSS.
  */
-function useMediaQuery(query) {
+function useMediaQuery(query: string) {
   // matchMedia is guarded rather than assumed: jsdom does not implement it, so
   // an unguarded call took down every App test at import time. Falling back to
   // false means "assume the desktop layout" — the safe default, since the
@@ -124,7 +144,7 @@ function useMediaQuery(query) {
   useEffect(() => {
     if (!supported) return;
     const mq = window.matchMedia(query);
-    const onChange = (e) => setMatches(e.matches);
+    const onChange = (e: MediaQueryListEvent) => setMatches(e.matches);
     setMatches(mq.matches); // resync in case the width changed before we subscribed
     // addEventListener is the modern API; addListener is the deprecated one that
     // some older WebKit builds still only expose.
@@ -142,7 +162,7 @@ function useMediaQuery(query) {
  * Names of keys, prices, limits: for the person who runs the server, once. Closed,
  * because in 9px letters above the library they left it 205px on a laptop.
  */
-function Setup({ children }) {
+function Setup({ children }: { children: ReactNode }) {
   return (
     <details className="setup">
       <summary>Setup</summary>
@@ -156,12 +176,12 @@ function Setup({ children }) {
  * inside, and it returns to where it was. Without this, Tab went on through the
  * page behind the window.
  */
-function useDialogFocus(open, ref) {
+function useDialogFocus(open: boolean, ref: RefObject<HTMLElement>) {
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     focusables(ref.current)[0]?.focus();
-    const onKey = (e) => {
+    const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return;
       const items = focusables(ref.current);
       const at = items.indexOf(document.activeElement as HTMLElement);
@@ -181,12 +201,12 @@ function useDialogFocus(open, ref) {
 // Full-screen "How to use" guide, opened from the top bar. Closes on the ✕, a
 // backdrop click, or Escape. Pure content (no app state), so it lives at module
 // level like SortableRow.
-function HelpModal({ open, onClose }) {
-  const boxRef = useRef(null);
+function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const boxRef = useRef<HTMLDivElement>(null);
   useDialogFocus(open, boxRef);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => {
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
@@ -402,20 +422,30 @@ function HelpModal({ open, onClose }) {
   );
 }
 
+interface SnipModalProps {
+  open: boolean;
+  onClose: () => void;
+  pdfFile: File | null;
+  rows: Row[];
+  selectedRow: Row["id"] | null;
+  /** `target`: the id of a row, or "new" for a row that does not exist yet. */
+  onAttach: (dataUrl: string, target: Row["id"] | "new") => void;
+}
+
 // "Snip from PDF": render the source PDF's pages and let the user drag a box
 // over any figure (vector diagram, image-table, or photo) to crop it and attach
 // it to a matrix row. Deterministic pixels — nothing invented. Module-level.
-function SnipModal({ open, onClose, pdfFile, rows, selectedRow, onAttach }) {
-  const [doc, setDoc] = useState(null);
+function SnipModal({ open, onClose, pdfFile, rows, selectedRow, onAttach }: SnipModalProps) {
+  const [doc, setDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [pageNum, setPageNum] = useState(1);
-  const [pageImg, setPageImg] = useState(null);
+  const [pageImg, setPageImg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sel, setSel] = useState(null);
+  const [sel, setSel] = useState<Rect | null>(null);
   const [target, setTarget] = useState("new");
-  const dragStart = useRef(null);
-  const imgRef = useRef(null);
-  const boxRef = useRef(null);
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   useDialogFocus(open, boxRef);
 
   // Load the PDF document when the modal opens.
@@ -465,30 +495,32 @@ function SnipModal({ open, onClose, pdfFile, rows, selectedRow, onAttach }) {
   // Escape to close.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
   if (!open) return null;
 
-  const relPos = (e) => {
-    const r = imgRef.current.getBoundingClientRect();
+  const relPos = (img: HTMLImageElement, e: ReactMouseEvent) => {
+    const r = img.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(r.width, e.clientX - r.left)),
       y: Math.max(0, Math.min(r.height, e.clientY - r.top)),
     };
   };
-  const onDown = (e) => {
-    if (!pageImg) return;
+  const onDown = (e: ReactMouseEvent) => {
+    const img = imgRef.current;
+    if (!pageImg || !img) return;
     e.preventDefault();
-    const p = relPos(e);
+    const p = relPos(img, e);
     dragStart.current = p;
     setSel({ x: p.x, y: p.y, w: 0, h: 0 });
   };
-  const onMove = (e) => {
-    if (!dragStart.current) return;
-    const p = relPos(e);
+  const onMove = (e: ReactMouseEvent) => {
+    const img = imgRef.current;
+    if (!dragStart.current || !img) return;
+    const p = relPos(img, e);
     const s = dragStart.current;
     setSel(normalizeDrag(s.x, s.y, p.x, p.y));
   };
@@ -498,8 +530,8 @@ function SnipModal({ open, onClose, pdfFile, rows, selectedRow, onAttach }) {
 
   const canAttach = sel && sel.w > 4 && sel.h > 4 && !busy;
   const doAttach = async () => {
-    if (!canAttach) return;
     const el = imgRef.current;
+    if (!canAttach || !pageImg || !el) return;
     const srcRect = displayRectToSource(
       sel,
       { w: el.clientWidth, h: el.clientHeight },
@@ -510,7 +542,7 @@ function SnipModal({ open, onClose, pdfFile, rows, selectedRow, onAttach }) {
     onClose();
   };
 
-  const rowLabel = (r, i) =>
+  const rowLabel = (r: Row, i: number) =>
     `${i + 1}. ${r.ref ? r.ref + " — " : ""}${(r.requirement || "").slice(0, 40) || "(blank)"}`;
 
   return (
@@ -616,6 +648,26 @@ function SnipModal({ open, onClose, pdfFile, rows, selectedRow, onAttach }) {
   );
 }
 
+interface SortableRowProps {
+  row: Row;
+  index: number;
+  showTr: boolean;
+  showCat: boolean;
+  showPage: boolean;
+  showSource: boolean;
+  selectedRow: Row["id"] | null;
+  setSelectedRow: (id: Row["id"] | null) => void;
+  /** Set one field. The value must have the type of that very field. */
+  upd: <K extends keyof Row>(id: Row["id"], field: K, value: Row[K]) => void;
+  del: (id: Row["id"]) => void;
+  insertAfter: (id: Row["id"]) => void;
+  dragEnabled: boolean;
+  selected: boolean;
+  onToggleSelect: (id: Row["id"]) => void;
+  isDup: boolean;
+  onZoomImage: (dataUrl: string) => void;
+}
+
 // One matrix row, made sortable via @dnd-kit. The grip in the number cell is the
 // only drag activator (so editing cell text still works); dragging is disabled
 // when a status filter is active (reordering a subset can't map to hidden rows).
@@ -636,7 +688,7 @@ function SortableRow({
   onToggleSelect,
   isDup,
   onZoomImage,
-}) {
+}: SortableRowProps) {
   const {
     attributes,
     listeners,
@@ -653,6 +705,7 @@ function SortableRow({
     position: isDragging ? "relative" : undefined,
     zIndex: isDragging ? 2 : undefined,
   };
+  const { image } = row;
   return (
     <tr
       ref={setNodeRef}
@@ -773,16 +826,16 @@ function SortableRow({
               ⧉ Duplicate requirement
             </div>
           )}
-          {row.image && (
+          {image && (
             <div className="row-fig">
               <img
-                src={row.image}
+                src={image}
                 className="row-fig-thumb"
                 alt="Attached figure"
                 title="Click to enlarge"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onZoomImage(row.image);
+                  onZoomImage(image);
                 }}
               />
               <button
@@ -849,7 +902,10 @@ function SortableRow({
           <select
             className={`sts-sel sts-${row.status}`}
             value={row.status}
-            onChange={(e) => upd(row.id, "status", e.target.value)}
+            onChange={(e) => {
+              const picked = STATUS_OPTS.find((o) => o.v === e.target.value);
+              if (picked) upd(row.id, "status", picked.v);
+            }}
             aria-label="Compliance status"
           >
             {STATUS_OPTS.map((o) => (
@@ -907,6 +963,21 @@ function SortableRow({
 /** "1 row", "25 rows" */
 const nRows = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
 
+/**
+ * `name` and `message` of what a catch block got: anything can be thrown, so its
+ * type is `unknown`. Not `instanceof Error`, which is false for the DOMException of
+ * a cancel when it comes from another realm (jsdom, so in every test).
+ */
+const asError = (e: unknown): Partial<Error> =>
+  typeof e === "object" && e !== null ? e : {};
+
+/** The part of the state that Undo brings back. */
+interface UndoStep {
+  rows: Row[];
+  project: string;
+  verifiedBy: string;
+}
+
 function App() {
         // Restore the last session from this browser (F1 persistence).
         const [persisted] = useState(() => readLocal());
@@ -915,22 +986,22 @@ function App() {
         const [loading, setLoading] = useState(false);
         const [loadMsg, setLoadMsg] = useState("");
         const [loadSub, setLoadSub] = useState("");
-        const [loadPct, setLoadPct] = useState(null);
-        const [error, setError] = useState(null);
-        const [warning, setWarning] = useState(null);
-        const [info, setInfo] = useState(null);
-        const [pdfFile, setPdfFile] = useState(null);
-        const [pdfType, setPdfType] = useState(null);
+        const [loadPct, setLoadPct] = useState<number | null>(null);
+        const [error, setError] = useState<string | null>(null);
+        const [warning, setWarning] = useState<string | null>(null);
+        const [info, setInfo] = useState<string | null>(null);
+        const [pdfFile, setPdfFile] = useState<File | null>(null);
+        const [pdfType, setPdfType] = useState<PdfType | null>(null);
         const [model, setModel] = useState(DEFAULT_CLAUDE_MODEL);
         const [project, setProject] = useState(() => persisted?.project ?? "");
         const [verifiedBy, setVerifiedBy] = useState(
           () => persisted?.verifiedBy ?? "",
         );
-        const [filter, setFilter] = useState("all");
+        const [filter, setFilter] = useState<Status | "all">("all");
         const [query, setQuery] = useState("");
         // Multi-row selection for bulk status-set (F5), by row id (filter-safe).
-        const [selectedIds, setSelectedIds] = useState(() => new Set());
-        const [hist, setHist] = useState(() => emptyUndo()); // undo/redo (F5)
+        const [selectedIds, setSelectedIds] = useState(() => new Set<Row["id"]>());
+        const [hist, setHist] = useState(() => emptyUndo<UndoStep>()); // undo/redo (F5)
         const [showTr, setShowTr] = useState(() => persisted?.showTr ?? false);
         const [showCat, setShowCat] = useState(() => persisted?.showCat ?? true);
         // Provenance columns, derived rather than toggled — they appear only
@@ -946,11 +1017,11 @@ function App() {
           rows.map((r) => r.source).filter(Boolean),
         );
         const showSource = distinctSources.size > 1;
-        const [selectedRow, setSelectedRow] = useState(null);
+        const [selectedRow, setSelectedRow] = useState<Row["id"] | null>(null);
         // Rows that stay on the screen although the filter or the search does not
         // match them (new ones, and ones that were just changed), until the filter
         // or the search changes.
-        const [keep, setKeep] = useState(() => new Set());
+        const [keep, setKeep] = useState(() => new Set<Row["id"]>());
         useEffect(() => setKeep((k) => (k.size ? new Set() : k)), [filter, query]);
         // A row that the filter or the search hides must not stay selected: the
         // library would fill it unseen.
@@ -958,10 +1029,10 @@ function App() {
         const [dragging, setDragging] = useState(false);
         const [showHelp, setShowHelp] = useState(false);
         const [showSnip, setShowSnip] = useState(false);
-        const [lightbox, setLightbox] = useState(null); // data URL to enlarge
+        const [lightbox, setLightbox] = useState<string | null>(null); // data URL to enlarge
         // When the digital-PDF fast path used the text layer, holds the OCR
         // engine label to offer as a one-click "re-run with OCR" fallback.
-        const [ocrFallback, setOcrFallback] = useState(null);
+        const [ocrFallback, setOcrFallback] = useState<string | null>(null);
         const [showLibAdd, setShowLibAdd] = useState(false);
         const [newLib, setNewLib] = useState<{
           label: string;
@@ -978,17 +1049,18 @@ function App() {
         const [geminiModel, setGeminiModel] = useState(DEFAULT_GEMINI_MODEL);
         const fileRef = useRef<HTMLInputElement>(null);
         const tableRef = useRef<HTMLDivElement>(null);
-        const abortRef = useRef(null);
+        const abortRef = useRef<AbortController | null>(null);
         // The rows of the last extraction. While `rows` is still this very array,
         // nobody has changed anything and there is no work to lose.
-        const extractedRows = useRef(null);
+        const extractedRows = useRef<Row[] | null>(null);
         // Pages that OCR has already read, per engine and file (PagesDone in lib/ocr).
-        const pagesRef = useRef(new Map());
-        const pagesDone = (engine) => {
-          const { name, size, lastModified } = pdfFile;
+        const pagesRef = useRef(new Map<string, PagesDone>());
+        const pagesDone = (engine: string, file: File): PagesDone => {
+          const { name, size, lastModified } = file;
           const key = [engine, name, size, lastModified].join("|");
-          if (!pagesRef.current.has(key)) pagesRef.current.set(key, []);
-          return pagesRef.current.get(key);
+          let pages = pagesRef.current.get(key);
+          if (!pages) pagesRef.current.set(key, (pages = []));
+          return pages;
         };
 
         // ── Undo/redo (F5) ─────────────────────────────────────────────────
@@ -1000,14 +1072,14 @@ function App() {
         // `.hist`/`.rows`/`.project`/`.verifiedBy` are known properties below.
         const undoRef = useRef({ hist, rows, project, verifiedBy });
         undoRef.current = { hist, rows, project, verifiedBy };
-        const lastEditKey = useRef(null);
-        const snapNow = () => ({ rows, project, verifiedBy });
+        const lastEditKey = useRef<string | null>(null);
+        const snapNow = (): UndoStep => ({ rows, project, verifiedBy });
         const pushUndo = () => setHist((h) => recordHistory(h, snapNow()));
         const commit = () => {
           pushUndo();
           lastEditKey.current = null;
         };
-        const applySnap = (s) => {
+        const applySnap = (s: UndoStep) => {
           setRows(s.rows);
           setProject(s.project);
           setVerifiedBy(s.verifiedBy);
@@ -1038,7 +1110,7 @@ function App() {
           applySnap(r.restore);
         };
 
-        const upd = (id, f, v) => {
+        const upd = <K extends keyof Row>(id: Row["id"], f: K, v: Row[K]) => {
           // Coalesce a run of edits to the same cell into one undo entry.
           const key = `${id}:${f}`;
           if (lastEditKey.current !== key) {
@@ -1052,7 +1124,7 @@ function App() {
             r.map((row) => (row.id === id ? { ...row, [f]: v } : row)),
           );
         };
-        const del = (id) => {
+        const del = (id: Row["id"]) => {
           commit();
           setRows((r) => r.filter((row) => row.id !== id));
           setSelectedRow((s) => (s === id ? null : s));
@@ -1072,7 +1144,7 @@ function App() {
           }, 60);
         };
         // Attach a snipped figure to a row (or a new one). From SnipModal.
-        const attachImage = (dataUrl, targetRowId) => {
+        const attachImage = (dataUrl: string, targetRowId: Row["id"] | "new") => {
           commit();
           if (targetRowId === "new") {
             setRows((p) => [
@@ -1095,7 +1167,7 @@ function App() {
         };
         // Insert a blank row directly below `id`. It is "Not checked" like every new
         // row; `keep` shows it also while a filter is active.
-        const insertAfter = (id) => {
+        const insertAfter = (id: Row["id"]) => {
           commit();
           const nr = mkRow();
           setRows((p) => insertAfterId(p, id, nr));
@@ -1107,11 +1179,12 @@ function App() {
             coordinateGetter: sortableKeyboardCoordinates,
           }),
         );
-        const onDragEnd = (e) => {
+        const onDragEnd = (e: DragEndEvent) => {
           const { active, over } = e;
           if (over && active.id !== over.id) {
             commit();
-            setRows((p) => reorderByIds(p, active.id, over.id));
+            // For dnd-kit an id can also be a number. Those of the rows are strings.
+            setRows((p) => reorderByIds(p, String(active.id), String(over.id)));
           }
         };
 
@@ -1120,7 +1193,7 @@ function App() {
         useEffect(() => claimAutosave(() => setOtherTab(true)), []);
 
         // Autosave the working matrix to this browser (debounced). F1 persistence.
-        const savedRef = useRef("all");
+        const savedRef = useRef<Saved>("all");
         useEffect(() => {
           if (otherTab) return;
           const save = () => {
@@ -1146,9 +1219,9 @@ function App() {
         // Keyboard undo/redo. Skipped while a text field is focused so the
         // field's own native undo keeps working during typing.
         useEffect(() => {
-          const onKey = (e) => {
+          const onKey = (e: KeyboardEvent) => {
             if (!(e.ctrlKey || e.metaKey)) return;
-            const tag = (e.target?.tagName || "").toLowerCase();
+            const tag = (e.target instanceof Element ? e.target.tagName : "").toLowerCase();
             if (tag === "input" || tag === "textarea" || tag === "select") return;
             const k = (e.key || "").toLowerCase();
             if (k === "z" && !e.shiftKey) {
@@ -1169,7 +1242,7 @@ function App() {
         // or a run of Tabs through remarks and the next row's checkbox.
         // See lib/cellnav.ts for why Alt and not a plain arrow.
         useEffect(() => {
-          const onKey = (e) => {
+          const onKey = (e: KeyboardEvent) => {
             const dir = isRowNavEvent(e);
             if (!dir) return;
             const target = nextCellTarget(document.activeElement, dir);
@@ -1194,7 +1267,7 @@ function App() {
         // Escape closes the figure lightbox (matches HelpModal/SnipModal).
         useEffect(() => {
           if (!lightbox) return;
-          const onKey = (e) => e.key === "Escape" && setLightbox(null);
+          const onKey = (e: KeyboardEvent) => e.key === "Escape" && setLightbox(null);
           window.addEventListener("keydown", onKey);
           return () => window.removeEventListener("keydown", onKey);
         }, [lightbox]);
@@ -1221,7 +1294,7 @@ function App() {
           a.click();
           URL.revokeObjectURL(url);
         };
-        const loadJson = async (e) => {
+        const loadJson = async (e: ChangeEvent<HTMLInputElement>) => {
           const file = e.target.files?.[0];
           e.target.value = "";
           if (!file) return;
@@ -1240,7 +1313,7 @@ function App() {
               `Loaded ${parsed.rows.length} row${parsed.rows.length === 1 ? "" : "s"} from ${file.name}.`,
             );
           } catch (err) {
-            setError(err.message || "Could not load that file.");
+            setError(asError(err).message || "Could not load that file.");
           }
         };
         const clearAll = () => {
@@ -1267,7 +1340,7 @@ function App() {
           clearLocal();
         };
 
-        const handleFile = useCallback(async (file) => {
+        const handleFile = useCallback(async (file: File | undefined) => {
           if (!file) return; // the file window was closed without a choice
           if (file.type !== "application/pdf") {
             setError(`“${file.name}” is not a PDF. Save it as a PDF first.`);
@@ -1302,7 +1375,7 @@ function App() {
             }
           } catch (e) {
             setError(
-              e?.name === "PasswordException"
+              asError(e).name === "PasswordException"
                 ? "This PDF has a password. Open it, print it to a new PDF, and use that one."
                 : "Could not read PDF. Try re-saving as PDF/A or printing to PDF.",
             );
@@ -1312,7 +1385,7 @@ function App() {
         }, []);
 
         const onDrop = useCallback(
-          (e) => {
+          (e: ReactDragEvent) => {
             e.preventDefault();
             setDragging(false);
             handleFile(e.dataTransfer.files[0]);
@@ -1323,10 +1396,10 @@ function App() {
         // A PDF dropped anywhere on the page is loaded. Beside the small box the
         // browser used to open it, and left the app.
         useEffect(() => {
-          const onDragOver = (e) => {
+          const onDragOver = (e: DragEvent) => {
             if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
           };
-          const onDropAnywhere = (e) => {
+          const onDropAnywhere = (e: DragEvent) => {
             const file = e.dataTransfer?.files[0];
             if (!file || e.defaultPrevented) return; // the box has handled it
             e.preventDefault();
@@ -1343,7 +1416,7 @@ function App() {
         // `add`: put the rows of this file below the ones that are there, so that
         // several TORs can share a matrix (the Source column tells them apart).
         const doExtract = async ({ forceOcr = false, add = false } = {}) => {
-          if (!pdfFile) return;
+          if (!pdfFile || !pdfType) return; // the buttons are disabled until both are there
           if (
             !add &&
             rows.length &&
@@ -1370,9 +1443,9 @@ function App() {
               : aiEngine === "claude" || aiEngine === "gemini"
                 ? ocrEngine
                 : aiEngine;
-          const pages = pagesDone(reader);
+          const pages = pagesDone(reader, pdfFile);
           // Progress of the engines that send one request for each page.
-          const pageProgress = (name, share) => {
+          const pageProgress = (name: string, share: number): PageProgress => {
             const eta = createEtaTracker();
             return (page, total, waitMs) => {
               setLoadPct(Math.round(((page - 1) / total) * share) + 5);
@@ -1385,7 +1458,7 @@ function App() {
           };
 
           // Browser OCR reports every few percent of a page.
-          const browserProgress = (share) => {
+          const browserProgress = (share: number): OcrProgress => {
             const eta = createEtaTracker(TESSERACT_MS_PER_PAGE);
             let left = "";
             return (page, total, pct) => {
@@ -1397,7 +1470,7 @@ function App() {
 
           // The finished rows, as ONE step of Undo. The state before comes from
           // undoRef and not from this closure, which is as old as the click.
-          const putRows = (mapped) => {
+          const putRows = (mapped: Row[]) => {
             // A cancel can come while the last page is being read.
             if (signal.aborted) throw new DOMException("Aborted", "AbortError");
             const { rows: before, project, verifiedBy } = undoRef.current;
@@ -1416,14 +1489,14 @@ function App() {
 
           // Said after every extraction: what is NOT in the matrix. A row that is
           // missing without a word is the one mistake a reviewer cannot see.
-          const emptyNote = (text) => {
+          const emptyNote = (text: string) => {
             const p = emptyPages(text);
             if (!p.length) return "";
             return p.length === 1
               ? ` ⚠ Page ${p[0]} has no text (a scan or a picture). Nothing of it is in the matrix.`
               : ` ⚠ Pages ${p.join(", ")} have no text (scans or pictures). Nothing of them is in the matrix.`;
           };
-          const leftOutNote = (text) => {
+          const leftOutNote = (text: string) => {
             const n = countPageFurniture(text);
             return (
               emptyNote(text) +
@@ -1437,7 +1510,7 @@ function App() {
           // over OCR when it's digital and looks trustworthy (guarded). Returns
           // true if it produced the matrix (caller should stop); false to fall
           // through to the OCR the user picked. Cancellation propagates.
-          const tryDigitalFast = async (ocrLabel) => {
+          const tryDigitalFast = async (ocrLabel: string) => {
             setLoadMsg("Reading embedded text…");
             setLoadSub("Digital PDF — trying its exact text layer first");
             setLoadPct(2);
@@ -1452,7 +1525,7 @@ function App() {
                 signal,
               );
             } catch (e) {
-              if (e?.name === "AbortError" || signal.aborted) throw e;
+              if (asError(e).name === "AbortError" || signal.aborted) throw e;
               return false; // text layer unreadable → let OCR run
             }
             const q = assessTextQuality(dText);
@@ -1707,13 +1780,14 @@ function App() {
                 const ab = await pdfFile.arrayBuffer();
                 const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
                 const total = pdf.numPages;
-                const texts = [];
+                const texts: string[] = [];
                 const onPage = pageProgress("Gemini Vision", 55);
                 for (let p = 1; p <= total; p++) {
                   if (signal.aborted)
                     throw new DOMException("Aborted", "AbortError");
-                  if (pages[p - 1] !== undefined) {
-                    texts.push(pages[p - 1]);
+                  const known = pages[p - 1];
+                  if (known !== undefined) {
+                    texts.push(known);
                     continue;
                   }
                   onPage(p, total);
@@ -1742,13 +1816,14 @@ function App() {
                 const ab = await pdfFile.arrayBuffer();
                 const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
                 const total = pdf.numPages;
-                const texts = [];
+                const texts: string[] = [];
                 const onPage = pageProgress("Claude Vision", 55);
                 for (let p = 1; p <= total; p++) {
                   if (signal.aborted)
                     throw new DOMException("Aborted", "AbortError");
-                  if (pages[p - 1] !== undefined) {
-                    texts.push(pages[p - 1]);
+                  const known = pages[p - 1];
+                  if (known !== undefined) {
+                    texts.push(known);
                     continue;
                   }
                   onPage(p, total);
@@ -1790,7 +1865,8 @@ function App() {
                       apiErrorMessage(e, `Claude Vision ${res.status}`),
                     );
                   }
-                  const data = await res.json();
+                  const data: { content?: { type: string; text?: string }[] } =
+                    await res.json();
                   // Raw — Markdown evidence pooled across all pages below,
                   // same reasoning as the Gemini Vision branch above.
                   texts.push(
@@ -1906,7 +1982,7 @@ function App() {
             const kept = have
               ? ` ${have} ${have === 1 ? "page is" : "pages are"} read and kept. Press Extract to go on from there.`
               : "";
-            if (e?.name === "AbortError") {
+            if (asError(e).name === "AbortError") {
               setInfo("Extraction cancelled." + kept);
             } else {
               setError(plainError(e).replace(/[^.!?]$/, "$&.") + kept);
@@ -1918,7 +1994,7 @@ function App() {
           }
         };
 
-        const applyLib = (item) => {
+        const applyLib = (item: LibItem) => {
           // The drawer covers the matrix on compact widths, so leaving it open
           // would hide the very change this click just made. No-op on desktop.
           setDrawerOpen(false);
@@ -1990,7 +2066,7 @@ function App() {
         const [menuOpen, setMenuOpen] = useState(false);
         const menuRef = useRef<HTMLDivElement>(null);
 
-        const [testStatus, setTestStatus] = useState(null); // null | 'testing' | 'ok' | 'fail'
+        const [testStatus, setTestStatus] = useState<"testing" | "ok" | "fail" | null>(null);
         const [testMsg, setTestMsg] = useState("");
 
         // Leaving compact width must not strand the drawer open — above the
@@ -2005,7 +2081,7 @@ function App() {
         // HelpModal / SnipModal / lightbox pattern already in this file.
         useEffect(() => {
           if (!drawerOpen || !isCompact) return;
-          const onKey = (e) => {
+          const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") setDrawerOpen(false);
           };
           document.addEventListener("keydown", onKey);
@@ -2021,11 +2097,12 @@ function App() {
         // a way out, matching HelpModal/SnipModal/the lightbox.
         useEffect(() => {
           if (!menuOpen) return;
-          const onKey = (e) => {
+          const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") setMenuOpen(false);
           };
-          const onDown = (e) => {
-            if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+          const onDown = (e: MouseEvent) => {
+            const inMenu = e.target instanceof Node && menuRef.current?.contains(e.target);
+            if (menuRef.current && !inMenu) setMenuOpen(false);
           };
           document.addEventListener("keydown", onKey);
           document.addEventListener("mousedown", onDown);
@@ -2229,7 +2306,8 @@ function App() {
               }
             }
           } catch (e) {
-            if (e.message === "Failed to fetch") {
+            const { message } = asError(e);
+            if (message === "Failed to fetch") {
               if (aiEngine === "claude" || aiEngine === "typhoon" || aiEngine === "openthai") {
                 setTestStatus("fail");
                 setTestMsg(
@@ -2243,7 +2321,7 @@ function App() {
               }
             } else {
               setTestStatus("fail");
-              setTestMsg(e.message || "Unknown error.");
+              setTestMsg(message || "Unknown error.");
             }
           }
         };
@@ -2263,7 +2341,7 @@ function App() {
                   : ""),
             );
           } catch (e) {
-            setError(e?.message || "Export failed.");
+            setError(asError(e).message || "Export failed.");
           }
         };
 
@@ -2289,7 +2367,8 @@ function App() {
           return out;
         }, [rows, filter, query, keep]);
         // A row keeps its number under a filter: its place in the matrix, which is
-        // also its "Item No." in Excel.
+        // also its "Item No." in Excel. Every row on the screen is in this map. If that
+        // is ever wrong, "NaN" shows (see SortableRow below) and not a false number.
         const rowNo = useMemo(() => new Map(rows.map((r, i) => [r.id, i])), [rows]);
 
         // Near-duplicate requirement rows (by normalized text), for flagging.
@@ -2308,7 +2387,7 @@ function App() {
         );
         const allFilteredSelected =
           filtered.length > 0 && filtered.every((r) => selectedIds.has(r.id));
-        const toggleSelect = (id) =>
+        const toggleSelect = (id: Row["id"]) =>
           setSelectedIds((prev) => {
             const next = new Set(prev);
             next.has(id) ? next.delete(id) : next.add(id);
@@ -2322,7 +2401,7 @@ function App() {
             return next;
           });
         const clearSelection = () => setSelectedIds(new Set());
-        const bulkSetStatus = (status) => {
+        const bulkSetStatus = (status: Status) => {
           commit();
           setRows((prev) =>
             prev.map((r) => (selectedIds.has(r.id) ? { ...r, status } : r)),
@@ -2331,7 +2410,7 @@ function App() {
         };
         const joinTicked = () => {
           commit();
-          setRows((prev) => joinRows(prev, selectedIds as Set<string>));
+          setRows((prev) => joinRows(prev, selectedIds));
           setSelectedRow(null);
           clearSelection();
         };
@@ -2715,7 +2794,7 @@ function App() {
                       accept="application/pdf"
                       className="file-input"
                       aria-label="Choose a PDF file"
-                      onChange={(e) => handleFile(e.target.files[0])}
+                      onChange={(e) => handleFile(e.target.files?.[0])}
                     />
                     </>
                   ) : (
@@ -3547,13 +3626,13 @@ function App() {
                         <span className="stat-lbl">Total</span>&nbsp;
                         <span className="stat-val">{stats.total}</span>
                       </div>
-                      {[
+                      {([
                         ["open", "Not checked"],
                         ["comply", "Comply"],
                         ["partial", "Partial"],
                         ["notcomply", "Not Comply"],
                         ["na", "N/A"],
-                      ].map(([s, l]) => (
+                      ] as const).map(([s, l]) => (
                         <div key={s} className="stat">
                           <div
                             className="stat-dot"
@@ -3578,14 +3657,14 @@ function App() {
                     </div>
                     <div className="toolbar-sep" />
                     <div className="filters">
-                      {[
+                      {([
                         ["all", "All", "f-all"],
                         ["open", "Not checked", "f-open"],
                         ["comply", "Comply", "f-comply"],
                         ["partial", "Partial", "f-partial"],
                         ["notcomply", "Not Comply", "f-notcomply"],
                         ["na", "N/A", "f-na"],
-                      ].map(([v, l, cls]) => (
+                      ] as const).map(([v, l, cls]) => (
                         <button
                           key={v}
                           className={`f-btn ${cls}${filter === v ? " on" : ""}`}
@@ -3711,7 +3790,7 @@ function App() {
                       <div className="empty-title">
                         {query.trim()
                           ? `No row contains “${query.trim()}”`
-                          : `No row is “${STATUS_LABELS[filter]}”`}
+                          : filter !== "all" && `No row is “${STATUS_LABELS[filter]}”`}
                       </div>
                       <button
                         className="btn btn-ghost btn-sm"
@@ -3780,7 +3859,7 @@ function App() {
                           <SortableRow
                             key={row.id}
                             row={row}
-                            index={rowNo.get(row.id)}
+                            index={rowNo.get(row.id) ?? NaN}
                             showTr={showTr}
                             showCat={showCat}
                             showPage={showPage}

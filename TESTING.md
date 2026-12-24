@@ -23,11 +23,11 @@ npm run build       # vite build → dist/
 | `src/App.tsx` — the UI | 33 tests, 3 files | Testing Library + jsdom. `App.test.tsx` (23): rows, library, filters, undo, menus, windows, a second tab. `App.extract.test.tsx` (8): choose a PDF and extract it; only pdf.js is replaced, everything after it is the real app. `App.a11y.test.tsx` (2): axe. It is *not* full coverage — most UI behaviour still needs the manual pass in §3. |
 | Everything else | — | Extraction against live APIs, OCR, PDF rendering, Excel output fidelity: **manual**. |
 
-> **`App.tsx` (3,800+ lines) is NOT type-checked**, although `strict` is on and `typecheck` is green.
-> Its second line is a comment that begins with `@ts-nocheck dropped 2026-08-07`, and TypeScript takes a
-> comment that begins like this for the switch itself. Found on 2026-12-24 with a planted type error that
-> was not reported ([`RISK_REVIEW.md`](RISK_REVIEW.md) R17). So the 33 UI tests and the manual pass in §3
-> are the only protection of the UI; be careful with changes there.
+> **`App.tsx` (3,900+ lines) is type-checked with full `strict` since 2026-12-24**, like every other file.
+> Before that, a comment that began with `@ts-nocheck` kept the check off while `typecheck` was green
+> ([`RISK_REVIEW.md`](RISK_REVIEW.md) R17). To see that it is on, plant an error: with
+> `const x: number = "text"` in `App.tsx`, `npm run typecheck` must fail. Types say nothing about what the
+> UI *does*, so the 33 UI tests and the manual pass in §3 are still needed for changes there.
 
 ### Gotcha: `App.test.tsx` and the auto-focus race
 `addRow()` in `App.tsx` schedules a `setTimeout(…, 60)` that focuses the new row's textarea. Under load
