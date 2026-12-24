@@ -66,12 +66,13 @@ pre-redesign `var(--amber)` references keep working.
 
 | | value | |
 | --- | --- | --- |
+| open | `#94a3b8` | "Not checked", added 2026-12-24. The status field on screen does not use it: `.sts-open` has `--na` on `--sur1` with a dashed border |
 | comply | `#22c55e` | |
 | partial | `#f0a500` | |
 | notcomply | `#ef4444` | |
 | na | `#5c6480` | |
 
-> ⚠️ **`STAT_COLORS` is shared with Excel export.** [`src/lib/xlsx.ts:103`](src/lib/xlsx.ts) uses it for
+> ⚠️ **`STAT_COLORS` is shared with Excel export.** [`src/lib/xlsx.ts`](src/lib/xlsx.ts) uses it for
 > status-cell font colour. **Editing it changes exported workbooks.** If an on-screen contrast problem
 > traces back to `STAT_COLORS`, fix what the *component* reads from — do not edit the palette.
 
@@ -237,7 +238,7 @@ modal, a hover, an active state, or an error condition needs checking against th
 
 1. **Verify a text token against every background it can land on.** Not white. Not one sample. This is the
    rule P3b broke.
-2. **`STAT_COLORS` is shared with Excel export** (`xlsx.ts:103`). Never edit it to fix an on-screen
+2. **`STAT_COLORS` is shared with Excel export** (`xlsx.ts`). Never edit it to fix an on-screen
    problem — change what the component reads instead.
 3. **`--sur4` carries no text** (scrollbar thumb). Excluding it is deliberate; do not "fix" contrast
    against it.

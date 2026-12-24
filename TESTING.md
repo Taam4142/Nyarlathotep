@@ -3,7 +3,7 @@
 > How this project is verified: the automated suite, the sample PDFs, the manual walkthrough, and — most
 > importantly — **what cannot be verified automatically and therefore needs a human**.
 > Risk context: [`RISK_REVIEW.md`](RISK_REVIEW.md) · Plan: [`ROADMAP.md`](ROADMAP.md).
-> Last updated 2026-08-20.
+> Last updated 2026-12-24.
 
 ---
 
@@ -11,7 +11,7 @@
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm run test        # vitest run  — 90 tests
+npm run test        # vitest run  — 401 tests
 npm run build       # vite build → dist/
 ```
 
@@ -19,15 +19,15 @@ npm run build       # vite build → dist/
 
 | Layer | Covered by | Notes |
 | --- | --- | --- |
-| `src/lib/*` — pure logic | 84 unit tests | The well-tested core: pdf, tables, extract, review, history, snip, storage, xlsx, net, textquality, typhoon, models, rows. |
-| `src/App.tsx` — the UI | 6 smoke tests (`src/App.test.tsx`) | Testing Library + jsdom. **Smoke only**: renders, control labels, add row, edit cell, bulk status-set, undo, search. It is *not* full coverage — most UI behaviour still needs the manual pass in §3. |
+| `src/lib/*` — pure logic | 368 unit tests, 25 files | The well-tested core: pdf, tables, clauseref, furniture, extract, ocr, net, textquality, rows, history, review, storage, dates, xlsx and the rest. `clauseref.test.ts` has 63 line starts, many from public TORs: which number is a clause, and which a quantity. `ocr.test.ts` checks that a failed run goes on with the page that failed. |
+| `src/App.tsx` — the UI | 33 tests, 3 files | Testing Library + jsdom. `App.test.tsx` (23): rows, library, filters, undo, menus, windows, a second tab. `App.extract.test.tsx` (8): choose a PDF and extract it; only pdf.js is replaced, everything after it is the real app. `App.a11y.test.tsx` (2): axe. It is *not* full coverage — most UI behaviour still needs the manual pass in §3. |
 | Everything else | — | Extraction against live APIs, OCR, PDF rendering, Excel output fidelity: **manual**. |
 
-> `App.tsx` is 2,900+ lines and, as of 2026-08-07, type-checked (`@ts-nocheck` dropped — see
-> [`ROADMAP.md`](ROADMAP.md) #5). That catches structural mistakes (wrong ref/state shapes), but the
-> project's tsconfig keeps `strict`/`noImplicitAny` off, so most event handlers and function params still
-> aren't required to be annotated — the type checker is a partial net here, not a full one. The 6 smoke
-> tests are still the main protection for actual UI *behaviour*; be careful with UI changes regardless.
+> **`App.tsx` (3,800+ lines) is NOT type-checked**, although `strict` is on and `typecheck` is green.
+> Its second line is a comment that begins with `@ts-nocheck dropped 2026-08-07`, and TypeScript takes a
+> comment that begins like this for the switch itself. Found on 2026-12-24 with a planted type error that
+> was not reported ([`RISK_REVIEW.md`](RISK_REVIEW.md) R17). So the 33 UI tests and the manual pass in §3
+> are the only protection of the UI; be careful with changes there.
 
 ### Gotcha: `App.test.tsx` and the auto-focus race
 `addRow()` in `App.tsx` schedules a `setTimeout(…, 60)` that focuses the new row's textarea. Under load
@@ -77,11 +77,16 @@ through Cloudflare Pages Functions that don't exist under `npm run dev`. **Brows
 **Gemini** (own key) work locally.
 
 ### A. Digital PDF — `TOR-Sample-Digital.pdf`
-1. **Upload** → expect *"Digital PDF detected — ready for extraction."*
-2. **Extract** with Typhoon → expect it to report reading the **exact text layer, skipping OCR**, offering
-   *"Re-run with OCR"*. If it instead says it fell back to OCR, the text-quality guard mis-scored a clean
-   file — that's a bug worth reporting.
-3. Switch to **✎ Text PDF — No AI · exact**, re-extract → expect identical rows, instantly, no network.
+1. **Upload** → expect *"Digital PDF detected — ready for extraction."* Rows that are already there stay.
+2. **Extract** with Typhoon → expect *"Digital PDF — read its exact text layer instantly, skipping OCR"*
+   with the button *"Re-run with Typhoon OCR"*, and **25 rows, all "Not checked"**. If it instead says it
+   fell back to OCR, the text-quality guard mis-scored a clean file — that's a bug worth reporting.
+   A real TOR also gets *"12 lines were left out (headers, page numbers, signatures)."*, and *"Page 4 has no
+   text (a scan or a picture)"* if there is such a page. This sample has neither.
+3. Switch to **✎ Text PDF — No AI · exact**, re-extract → expect identical rows, instantly, no network, and
+   no question, because nothing was changed. Now write a remark and press **Extract** again → the app
+   **asks first**: *"This replaces the matrix (25 rows), with every status and remark. Undo brings it back."*
+   Cancel changes nothing. After OK, **one** Undo brings the remark back.
 4. **Check refs:** `3.1`, `๓.๒`, `3.3`, `4` (from `ข้อ 4`), `5` (from `(5)`), `๖`, `๖.๑๑.๒`.
    *Expected, not a bug:* title/subtitle lines become their own rows. Note the splitter is **no longer**
    strictly "one line = one row" — since 2026-08-20 it rejoins lines that a requirement wrapped across,
@@ -93,9 +98,15 @@ through Cloudflare Pages Functions that don't exist under `npm run dev`. **Brows
    Repeat cropping the **photo**. *(Covers both figure types; see §4 — this is unverifiable in the sandbox.)*
 7. **Review tools:** search filters with a match count · tick rows → bulk status-set · duplicate a
    requirement verbatim → both rows get **⧉ Duplicate** · **Ctrl+Z / Ctrl+Y** reverts and redoes.
-8. **Persistence:** reload → session restored incl. figures · **Save .json** → **New** → **Load .json**.
-9. **Export:** set **Verified by…**, click **↓ Export .xlsx**, open in Excel → Thai renders with no font
-   fiddling, status cells colour-coded, figures in a "Figure" column, Verified By + Date pre-filled.
+   **Library:** three rows on *Comply*, a remark in one of them, no row selected, click *Comply — Standard*
+   → *"Filled 2 rows … 1 row keeps its own remark."*
+8. **Persistence:** reload → session restored incl. figures · **Save .json** → **New** → **Load .json** ·
+   open the app in a **second tab** → the first one shows a yellow message and does not save any more.
+9. **Export:** three rows on *Comply*, the others "Not checked", project name `ทดสอบ 15/2569`, set
+   **Verified by…**, click **↓ Export .xlsx** → the message says how many rows are not checked and not
+   signed. In Excel: Thai renders with no font fiddling, status cells colour-coded, figures in a "Figure"
+   column, **Verified By + Date only in the three checked rows**, `CL-…` refs grey. Print preview: A4
+   landscape, one page wide, headings on every page.
 10. **Accessibility:** Tab through the row fields → a visible focus ring on every control **including the
     Compliance Status and Category dropdowns**. With OS "reduce motion" on, the brand dot and progress bar
     should not animate.
@@ -218,15 +229,27 @@ pre-existing, all now measured rather than assumed):
    2026-08-21** (`src/lib/furniture.ts`). Every page of a Thai government TOR ends
    with a committee signature block (`ลงชื่อ … ประธานกรรมการ`) and a centred page
    number; these were emitted as requirement rows, ~7 % here, scaling with page
-   count rather than requirement count. Three rules, each needing a positive
-   signal: the word `ลงชื่อ`; a line *ending* in a committee role (anchored to the
-   end so a requirement mentioning a committee is untouched, and fuzzy in the
-   middle because one scan read `ประธานกรรมการ` as `ปรัสสานกรรมาร`); and too few
-   letters while carrying a digit. A line opening a clause ref or bullet is
-   never furniture whatever its length — structure beats length, so a page
-   number written `- 1 -` reads as a bullet and deliberately survives. On the AMR
-   document: 80 → 75 rows, the 5 removed all genuine furniture. The count is
-   always reported in the notice, so nothing disappears silently.
+   count rather than requirement count. On the AMR document: 80 → 75 rows, the 5
+   removed all genuine furniture.
+
+   **The rules were narrowed on 2026-12-24, because they also took requirements**:
+   `IP65`, `RS-485`, a sentence about signing or about the committee. A line is
+   left out only if it is one of these:
+   - **a signature**: it begins with `ลงชื่อ`, or has dots to sign on after that word;
+   - **a committee role**: it *ends* in one (fuzzy in the middle, because one scan
+     read `ประธานกรรมการ` as `ปรัสสานกรรมาร`) and has little text: up to 24 Thai
+     letters, or up to 44 together with dots, a dash or brackets. A line that ends in
+     `คณะกรรมการ` is the end of a sentence and stays;
+   - **a page number and nothing else**, also as `หน้า 3 จาก 24` or `แผ่นที่ 3 ของ 38 แผ่น`,
+     or a number between dashes with fewer than 6 letters around it (`ta   -๑๕-`).
+     "Few letters and a digit" alone is no sign any more;
+   - **a page header** (new): the same line among the first or last three lines of more
+     than half of the pages, on three pages at least. Only the page number may differ.
+
+   A line opening a clause ref or bullet is never a signature or a page number,
+   whatever its length — structure beats length. So a page number written `- 1 -`
+   reads as a bullet and survives, unless it stands on more than half of the pages.
+   The count is always reported in the message, so nothing disappears silently.
 3. **OCR digit errors are silent.** Sampled against the page images, Tesseract
    systematically confuses Thai `๔` and `๕`. Observed: stainless `๓๐๔` read as
    `๓๐๕`; `IP ๖๘` as `IP ๒๕`; `๔๐ นิ้ว` as `๕๐ นิ้ว`; clause `๓.๑๑.๔` as `๓.๑๑.๕`;
@@ -561,13 +584,72 @@ accounted for by a real dash that had been hidden.
 
 ---
 
+## 3h. The 39 fixes on real public TORs (2026-12-24)
+
+Four of the fixes decide which text you get and which lines become rows: quantities (5), lines that
+are left out (6), damaged Thai letters (9) and page headers (22). Their unit tests hold single lines,
+so this pass used whole public TORs. The old version (`67c566e`) and the new one ran side by side in
+the browser on the same files, the way §3b describes. The PDFs were in `public/` only for this test.
+
+| Document | Pages | Rows, old → new | With a real ref | Lines left out | The text is judged |
+| --- | ---: | ---: | ---: | --- | --- |
+| SWU `T_4956` | 12 | 184 → 181 | 135 → 133 | 12: all "Page N" | good |
+| PWA `20130912110143` | 18 | 377 → 342 | 170 → 170 | 35: 17 × the header, 18 × the page number | damaged (`ก าหนด`); old: good |
+| STOU `3884` | 39 | 1368 → 1458 | 481 → 474 | 29: 28 × "แผนที่ N ของ 31 แผน", 1 × junk | damaged; old: good |
+| `TOR-Sample-Digital.pdf` | 3 | 25 → 25 | 17 → 17 | 0 | good |
+
+- **No requirement was left out.** All 76 lines were read.
+- **The old version did lose requirements**, and they are back. In the STOU document: on page 23 a
+  sentence about changing the staff, which ends in "คณะกรรมการ"; on page 24 `พ.ศ.2556`; on page 28 `No.4)`.
+- **Quantities are no refs any more:** `24 ชั่วโมงต่อวัน` and `1 เมตร จากห้องเครื่อง)` (SWU), `2 ชุด` (STOU).
+- **No heading stands inside the row above it.** Every number inside a row that looks like a clause is
+  a cross-reference ("ตามข้อ ๓.๑") or a measurement.
+- **Verbatim integrity holds in all four.** The characters are the same, in the same counts, as in raw
+  pdf.js; only the " — " between table cells is added. Rows and left-out lines together are the whole text.
+
+**What is left:**
+
+- PWA page 8: one row has the ref `๔`, which is none. The line above ends in "…เครื่องสูบน้ำแรงสูงหมายเลข", and
+  the number of the pump begins the next line. The old version did the same.
+- STOU pages 32 to 39 are scanned drawings with junk as hidden text: 740 of the 1458 rows. Tick them and
+  press Delete.
+- STOU pages 1, 4 and 31: the page number stands on the line of the title, so it stays in that row.
+- A second TOR that is added to the matrix starts at `CL-001` again. The column Source tells them apart.
+
+**Not tested:** the fourth document, https://nia.or.th/download/3316. Its server answered every try with
+error 500. So page numbers like "3 - 27", and lists like "1 คอมพิวเตอร์" without a dot, are covered by unit
+tests only.
+
+### By hand, the same day
+
+In the built-in browser of the desktop app with `TOR-Sample-Digital.pdf`, and in the real Excel 16.
+
+| Step | Seen |
+| --- | --- |
+| Extract, then Extract again | 25 rows "Not checked". Without a change there is no question; after a remark or a status the app asks. One Undo brings the remark back |
+| Refresh, choose the same PDF | Rows, statuses, remarks and the figure stay |
+| Library: three rows *Comply*, a remark in one | "Filled 2 rows … 1 row keeps its own remark." |
+| Export as `ทดสอบ 15/2569` | The sheet is called `ทดสอบ 15-2569`. Only the three checked rows have a name and a date. A4 landscape, one page wide. A matrix of 206 rows from two TORs takes 10 pages, with the headings on each |
+| Second tab | The first one shows the yellow message and does not save. "Work here" loads the newest rows |
+| 375 × 812, the size of a phone | The panel closes when Extract is pressed, and the rows are cards |
+| A matrix saved by the old version | All 25 rows are the same: refs, texts, statuses, remarks, the figure and an own library answer |
+
+The main steps also passed on the Cloudflare preview of the branch (`fixes.nyarlathotep-a6o.pages.dev`),
+with the same security headers as the live page and without one call to `/api/*`.
+
+Still open: the scanned sample with Typhoon (it uses the key, so the engineer decides), Gemini Pro with a
+real key, and a real phone.
+
+---
+
 ## 4. What cannot be verified in the sandbox
 
 Full table with reasons: [`RISK_REVIEW.md`](RISK_REVIEW.md) → *Verification limits*. In short, these need a
 real browser or a deployed environment, and **must never be reported as verified without one**:
 
 - **Snip's page render + drag-crop**, and **all OCR page rasterization** — `pdf.js` `render()` depends on
-  `requestAnimationFrame`, which is paused in a hidden pane. (Not a code bug.)
+  `requestAnimationFrame`, which is paused in a hidden pane. (Not a code bug.) Since 2026-12-24 there is a
+  way around it, see the same table: §3h tested Snip with it.
 - **Typhoon / Claude / Google Vision** — the `/api/*` proxies only exist on the deploy.
 - **Gemini** — needs a real user-supplied key.
 - **Screen-reader behaviour** — semantics verifiable by DOM inspection only.

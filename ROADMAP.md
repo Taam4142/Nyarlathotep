@@ -244,7 +244,12 @@ unit tests on `buildSystemPrompt`/`buildGeminiPrompt` (6 new) assert both the ne
 of the old rules. See RISK_REVIEW R8 for the full verification detail and what's still unverified (live
 model behaviour against a real injection attempt needs the deployed proxy / a real Gemini key).
 
-### 5. Drop `@ts-nocheck` ✅ Done — smaller than estimated
+### 5. Drop `@ts-nocheck` ⚠️ Believed done until 2026-12-24
+
+> ⚠️ **Correction, 2026-12-24: it is not done.** The comment that was left in its place begins with
+> `@ts-nocheck dropped`, and TypeScript takes that for the switch itself. So `App.tsx` was never checked,
+> and the "0 errors" below say nothing about it. See R17 in [`RISK_REVIEW.md`](RISK_REVIEW.md).
+
 The estimate above (**L**arge effort, **High** risk, phased multi-commit plan) was written *before*
 anyone had actually tried it. Measured instead of assumed: temporarily disabled the pragma and ran
 `tsc --noEmit` for real — **13 errors total**, not "a large number." That's because this project's

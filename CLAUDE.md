@@ -27,7 +27,7 @@ prompt, and [`TESTING.md`](TESTING.md) §3b for how it is verified.
 ```bash
 npm run dev         # Vite dev server. NOTE: /api/* proxies do NOT exist here.
 npm run typecheck   # tsc --noEmit
-npm run test        # vitest run — 185 tests
+npm run test        # vitest run — 401 tests
 npm run build       # vite build → dist/
 ```
 
@@ -43,7 +43,7 @@ the relevant manual pass in [`TESTING.md`](TESTING.md) §3.
 
 ```
 src/
-  App.tsx            ~2,900 lines. ALL UI. The one risky, under-tested surface.
+  App.tsx            ~3,800 lines. ALL UI. The one risky, under-tested surface.
   styles.css         All CSS, including the token definitions (see DESIGN_TOKENS.md).
   lib/*.ts           Pure logic, one concern per file, each with a .test.ts beside it.
 functions/api/       Cloudflare Pages Functions — claude · typhoon · vision · _guard.
@@ -57,12 +57,13 @@ tools/fixtures/      Synthetic test PDFs. Own package.json ON PURPOSE — never 
 | `pdf.ts` | pdf.js loading, `detectPDFType`, `rasterizePage` (**PNG**), digital text extraction |
 | `tables.ts` | Column-aware reconstruction of a digital PDF's text layer, from cell geometry |
 | `ocrlines.ts` · `clauseref.ts` | Rejoining wrapped OCR lines · shared clause-ref regex |
-| `furniture.ts` | Strips signature blocks and page numbers that are not requirements |
+| `furniture.ts` | Leaves out signatures, page numbers and repeated page headers · finds pages without text |
 | `ocr.ts` · `typhoon.ts` | The four OCR engines · unwrapping Typhoon's JSON envelope |
 | `extract.ts` | Prompt building, AI calls, `structureWithoutAI` (the no-AI splitter) |
 | `ocrtrust.ts` · `textquality.ts` | How far to trust OCR output · digital fast-path guard |
 | `xlsx.ts` · `storage.ts` | Excel export (ExcelJS) · autosave + JSON save/load |
 | `rows.ts` · `history.ts` · `review.ts` | Row ops by id · undo/redo · search & duplicates |
+| `dates.ts` · `focus.ts` | Today's date on the user's own clock · which controls inside a window can take the focus |
 | `contrast.ts` | WCAG contrast maths over the stylesheet — a CI guard, not app code |
 | `models.ts` · `breakpoints.ts` · `constants.ts` · `net.ts` | Registries, media queries, retrying fetch |
 
@@ -76,10 +77,13 @@ tools/fixtures/      Synthetic test PDFs. Own package.json ON PURPOSE — never 
 - **Model → view, never the reverse.** Never read state back out of the DOM.
 - **Comment the *why*, not the *what*.** The codebase's comments carry measurements and
   the reason a decision was made; match that density. Non-obvious fixes cite their evidence.
-- **`App.tsx` is type-checked but `strict`/`noImplicitAny` are off** — a partial net. The 13
-  smoke tests in `App.test.tsx` are the main protection for UI *behaviour*; `App.a11y.test.tsx`
-  covers semantics only. Neither is full coverage: manual verification still matters.
-- **Never edit `STAT_COLORS`** — shared with the Excel export (`xlsx.ts:103`).
+- **Five statuses:** `open` ("Not checked", where every new row starts), `comply`, `partial`,
+  `notcomply`, `na`. A row that is `open` gets no name and no date in the Excel export.
+- **`App.tsx` is not type-checked**, although `strict` is on: the comment in its second line begins
+  with `@ts-nocheck`, and TypeScript obeys it (RISK_REVIEW R17). The 31 tests in `App.test.tsx` and
+  `App.extract.test.tsx` are the main protection for UI *behaviour*; `App.a11y.test.tsx` covers
+  semantics only. Neither is full coverage: manual verification still matters.
+- **Never edit `STAT_COLORS`** — shared with the Excel export (`xlsx.ts`).
 - **Commit as `Taam4142 <nat.kati.04@gmail.com>`**, one coherent change per commit, message
   ending with the `Co-Authored-By` line. Docs updated **in the same commit** as the code.
 - **Push is pre-authorised** for verified changes; still pause for risky or unverified ones.
@@ -139,14 +143,14 @@ which are invisible; Typhoon's land on Thai words, which a reader catches.**
 | [`PROMPTS.md`](PROMPTS.md) | Prompt design, the verbatim rule's enforcement, iteration log |
 | [`TESTING.md`](TESTING.md) | Commands, manual walkthrough, real-document passes, axe procedure |
 | [`ROADMAP.md`](ROADMAP.md) | What is planned, deferred, and why |
-| [`RISK_REVIEW.md`](RISK_REVIEW.md) | Project risk register **R1–R13** |
+| [`RISK_REVIEW.md`](RISK_REVIEW.md) | Project risk register **R1–R17** |
 | [`A11Y_PLAN.md`](A11Y_PLAN.md) | Accessibility findings A–O, phases P0–P5, and its **own** register **R1–R14** |
 | [`DESIGN_TOKENS.md`](DESIGN_TOKENS.md) | Colour/spacing tokens and the contrast rules |
 | [`RESPONSIVE_PLAN.md`](RESPONSIVE_PLAN.md) · [`LIGHTHOUSE_AUDIT.md`](LIGHTHOUSE_AUDIT.md) | Mobile layout · performance/security audit |
 | [`DEPLOY.md`](DEPLOY.md) | Cloudflare Pages setup, env vars, proxy config |
 | [`CHANGELOG.md`](CHANGELOG.md) | User-visible history |
 
-> **Two risk registers, overlapping IDs.** `RISK_REVIEW.md` R1–R13 are project risks;
+> **Two risk registers, overlapping IDs.** `RISK_REVIEW.md` R1–R17 are project risks;
 > `A11Y_PLAN.md` R1–R14 are accessibility risks. "R5" means different things in each. Always
 > name the file.
 

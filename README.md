@@ -20,19 +20,21 @@ TOR PDF → detect digital vs scanned → [OCR if scanned] → AI extracts verba
 ## Extraction engines
 
 Pick an engine from the top-bar dropdown. **Typhoon is the default** — the free, Thai-first path. For a
-**scanned** PDF under Claude/Gemini, you also pick an OCR feeder (Typhoon, Google Vision, Tesseract, Claude
-Vision, or Gemini Vision).
+**scanned** PDF under Claude/Gemini, you also pick an OCR feeder (Typhoon, OpenThai 2.1, Google Vision,
+Tesseract, Claude Vision, or Gemini Vision).
 
 | Engine | Free? | Thai | How it works |
 | ------ | ----- | ---- | ------------ |
 | **✦ Typhoon** *(default)* | ✅ free tier (20 req/min) | **Best — Thai-tuned** | Reads each page via the `/api/typhoon` proxy; rows split heuristically (or structured by Claude/Gemini when used as a feeder). |
+| **◈ OpenThai 2.1** | ❌ paid per page (about 0.049 IC) | Thai-tuned, not measured yet | iApp's OCR for Thai documents via the `/api/openthai` proxy (needs `IAPP_API_KEY`); rows split heuristically, like Typhoon. A digital PDF is read from its own text, for free, unless the Thai letters in it are damaged. |
+| **✎ Text PDF** | ✅ 100% free, offline | Exact | Digital PDFs only: reads the text inside the PDF at once, without AI or OCR. If the PDF stores wrong Thai letters, they stay wrong, and the app says so. |
 | **🆓 Browser OCR** | ✅ 100% free, offline | Weak | Tesseract.js in the browser + heuristic row-splitting. No key, works offline. |
 | **⚡ Claude** | ❌ paid API | Good | Claude reads the PDF / page images and structures to JSON via the `/api/claude` proxy. Highest verbatim fidelity. |
 | **✦ Gemini** | ~ free tier | Good | Gemini reads the PDF / page images directly from the browser (key held in-session). |
 
-**OCR feeders** (scanned PDF under Claude/Gemini): **Typhoon** (Thai, via proxy) · **Google Vision** (free
-tier 1,000 pages/mo, good Thai, via proxy) · **Tesseract** (offline) · **Claude Vision** · **Gemini
-Vision**.
+**OCR feeders** (scanned PDF under Claude/Gemini): **Typhoon** (Thai, via proxy) · **OpenThai 2.1** (Thai,
+paid per page, via proxy) · **Google Vision** (free tier 1,000 pages/mo, good Thai, via proxy) ·
+**Tesseract** (offline) · **Claude Vision** · **Gemini Vision**.
 
 > Google Document AI was removed in v0.2.0 (paid + heavy setup). See [`OCR_RESEARCH.md`](OCR_RESEARCH.md)
 > for the full survey of OCR options and why this lineup was chosen.
@@ -119,27 +121,33 @@ reviewer asks why a column is missing, or when something downstream parses the f
 
 **Sheet structure** — title row (project name, merged, 16 pt bold), a generated-on subtitle,
 a spacer, then the header row. The view is **frozen below the header**, so column titles stay
-visible while scrolling a long matrix.
+visible while scrolling a long matrix. The sheet has the name of the project; a character that
+Excel does not accept there, such as `/`, becomes `-`.
 
-**Columns, in order.** Three are conditional, which is why the letters shift:
+**Columns, in order.** Five are conditional, which is why the letters shift:
 
 | # | Column | Present |
 | ---: | --- | --- |
 | 1 | Item No. | always |
-| 2 | Reference | always |
-| 3 | Requirement / Specification | always — Thai, verbatim |
+| 2 | Reference | always — a number that the app made up (`CL-001`) is **grey and slanted**, because it is not in the TOR |
+| — | Page | only if a row knows its page (rows from Claude and Gemini do not) |
+| — | Source Document | only if a row knows its file, so for every extracted row |
+| — | Requirement / Specification | always — Thai, verbatim |
 | — | English Translation | only if the translation toggle is on **and** some row has one |
 | — | Category | only if the category toggle is on |
 | — | Compliance Status | always — cell text colour-coded per status |
 | — | Remarks | always |
-| — | Verified By · Date | always — pre-filled from the "Verified by…" field |
+| — | Verified By · Date | always, but filled **only for checked rows**, with the "Verified by…" field and today's date. A row that is still "Not checked" gets no name and no date |
 | — | Figure | only if at least one row has a snipped figure |
 
 **Thai font.** Every cell is set to **TH Sarabun New** up front, so Thai renders on open with
 no manual font step. A font cannot be *embedded* in a `.xlsx`, so a machine without it
 installed gets a substitute — Thai stays legible either way.
 
-**Filename:** `<project>_Compliance_Matrix_<YYYY-MM-DD>.xlsx`.
+**Printing.** A4 landscape, one page wide, with the header row on every page and "page / pages" at
+the bottom.
+
+**Filename:** `<project>_Compliance_Matrix_<YYYY-MM-DD>.xlsx`, with the date of the computer's own clock.
 
 > Status colours come from `STAT_COLORS` in [`src/lib/constants.ts`](src/lib/constants.ts),
 > shared with the on-screen matrix so the two cannot drift apart. Don't edit one without the

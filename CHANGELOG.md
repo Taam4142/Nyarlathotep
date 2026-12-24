@@ -6,12 +6,53 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 ## [Unreleased]
 
 ### Added
+- **A new status, "Not checked".** Every new row starts there instead of as "Comply". The Excel
+  export puts a name and a date only on rows that somebody checked, and says how many are still
+  open. Rows that were saved before keep their status.
+- **Several TORs in one matrix.** "Add to the 25 rows you have" puts the rows of a second PDF
+  below the first ones.
+- **Join and Delete for ticked rows.** A sentence that went over two pages becomes one row again.
+- **A PDF can be dropped anywhere on the page**, and the PDF box, the library and the two windows
+  work with the keyboard.
 - **OpenThai 2.1 (iApp) as an OCR engine.** Pick it from the engine menu like Typhoon, or as the
   OCR feeder under Claude/Gemini. It reads scanned Thai through a new server-side proxy, so your
   iApp key never reaches the browser. **It is paid per page** (about 0.049 IC), so a digital PDF
   still reads its own text layer for free and only scanned pages are sent. Uses iApp's plain-text
   output rather than Markdown, which is what caused stray `#`, `*` and `\-` in requirements
   before. **Test Connection** checks the key without spending a page.
+
+### Changed
+- **The library fills only empty remarks** and says how many. It never overwrites what you wrote.
+- **The app asks before Extract replaces your work**, and one Undo brings everything back.
+  Choosing or removing a PDF no longer touches the rows.
+- **Only the tab that was opened last saves.** The other one says so.
+- **Invented numbers (CL-001) are grey**, on the screen and in Excel, and none comes twice within
+  one TOR.
+- **The Excel file prints on A4 landscape**, one page wide, with headings on every page.
+- **The setup notes are closed behind "Setup"**, so the library has more space.
+
+### Fixed
+- **Requirements no longer disappear.** Short lines such as IP65, RS-485 or Cat 6, and sentences
+  about signing or about the committee, were taken for page numbers and signatures. Every engine
+  now says how many lines it left out.
+- **Quantities are no clauses any more.** "90 วัน" or "24 VDC" at the start of a line stays with
+  the requirement above it.
+- **Page headers are left out** when they stand on more than half of the pages.
+- **Long answers of Claude and Gemini are complete.** The app asks for the rest, and says so if
+  something is still missing.
+- **Wrong Thai letters are noticed.** In many PDFs the page looks right, but its text says "กาหนด"
+  for "กำหนด". Typhoon and OpenThai now read such a PDF with OCR. Browser OCR keeps the text and
+  warns.
+- **A page without text is reported.**
+- **A long scan no longer fails at the limit of 20 pages a minute.** The app waits, and after an
+  error or Cancel it goes on with the next page instead of the first one.
+- **Project names with "/" can be exported**, and the date in the file is the date in Bangkok,
+  also before 7 in the morning.
+- **English TORs no longer get "May be translated" on every row.** A real translation still does.
+- **On a phone** the panel closes when the reading starts, its fields and the library have the
+  right height, and the cards are a third lower.
+- Under a filter, rows keep their number and stay while you change them. Long requirements are no
+  longer cut. Error messages say what to do.
 
 ## [0.7.0] — 2026-08-21
 
