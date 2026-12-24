@@ -543,6 +543,21 @@
         justify-content: space-between;
         gap: 4px;
       }
+      /* A real button, so the keyboard reaches it; it looks like the text it holds. */
+      .lib-use {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        text-align: left;
+        background: none;
+        border: none;
+        cursor: pointer;
+      }
+      .lib-use > span {
+        display: block;
+      }
       .lib-item-label {
         font-size: 11px;
         font-weight: 600;

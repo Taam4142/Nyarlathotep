@@ -43,6 +43,7 @@ import { fetchWithRetry, apiErrorMessage, plainError } from "./lib/net";
 import { createEtaTracker, TESSERACT_MS_PER_PAGE } from "./lib/eta";
 import { cleanModelMarkdown, poolMarkdownEvidence } from "./lib/markdown";
 import { isRowNavEvent, nextCellTarget } from "./lib/cellnav";
+import { focusables } from "./lib/focus";
 import {
   MEDIA_COMPACT,
   MEDIA_PHONE,
@@ -137,10 +138,39 @@ function useMediaQuery(query) {
   return matches;
 }
 
+/**
+ * Focus for a window over the page: it goes in when the window opens, Tab keeps it
+ * inside, and it returns to where it was. Without this, Tab went on through the
+ * page behind the window.
+ */
+function useDialogFocus(open, ref) {
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    focusables(ref.current)[0]?.focus();
+    const onKey = (e) => {
+      if (e.key !== "Tab") return;
+      const items = focusables(ref.current);
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const leaves = at < 0 || (e.shiftKey ? at === 0 : at === items.length - 1);
+      if (!leaves) return;
+      e.preventDefault();
+      items[e.shiftKey ? items.length - 1 : 0]?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      before?.focus?.();
+    };
+  }, [open, ref]);
+}
+
 // Full-screen "How to use" guide, opened from the top bar. Closes on the ✕, a
 // backdrop click, or Escape. Pure content (no app state), so it lives at module
 // level like SortableRow.
 function HelpModal({ open, onClose }) {
+  const boxRef = useRef(null);
+  useDialogFocus(open, boxRef);
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => {
@@ -155,6 +185,7 @@ function HelpModal({ open, onClose }) {
   return (
     <div
       className="help-overlay"
+      ref={boxRef}
       role="dialog"
       aria-modal="true"
       aria-label="How to use Nyarlathotep"
@@ -361,6 +392,8 @@ function SnipModal({ open, onClose, pdfFile, rows, selectedRow, onAttach }) {
   const [target, setTarget] = useState("new");
   const dragStart = useRef(null);
   const imgRef = useRef(null);
+  const boxRef = useRef(null);
+  useDialogFocus(open, boxRef);
 
   // Load the PDF document when the modal opens.
   useEffect(() => {
@@ -460,6 +493,7 @@ function SnipModal({ open, onClose, pdfFile, rows, selectedRow, onAttach }) {
   return (
     <div
       className="snip-overlay"
+      ref={boxRef}
       role="dialog"
       aria-modal="true"
       aria-label="Snip a figure from the PDF"
@@ -1945,25 +1979,7 @@ function App() {
             if (e.key === "Escape") setDrawerOpen(false);
           };
           document.addEventListener("keydown", onKey);
-          // Must skip HIDDEN focusables. The sidebar's first match is the
-          // display:none <input type=file> behind the upload zone, and focusing
-          // that silently does nothing — the drawer opened with focus still on
-          // the toggle, outside the dialog. offsetParent is null for anything
-          // display:none'd, which is exactly the case to reject here.
-          const focusables = [
-            ...(sidebarRef.current?.querySelectorAll(
-              'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-            ) ?? []),
-          ].filter((el) => {
-            if (el.disabled) return false;
-            // Computed display/visibility rather than offsetParent. offsetParent
-            // is also null for position:fixed elements (a false negative), and
-            // it is null for EVERYTHING under jsdom, which does no layout — so
-            // the check would have been untestable as well as subtly wrong.
-            const cs = window.getComputedStyle(el);
-            return cs.display !== "none" && cs.visibility !== "hidden";
-          });
-          focusables[0]?.focus?.();
+          focusables(sidebarRef.current)[0]?.focus();
           return () => {
             document.removeEventListener("keydown", onKey);
             drawerToggleRef.current?.focus?.();
@@ -2636,9 +2652,17 @@ function App() {
                 <div className="sb-sec">
                   <div className="sb-label">TOR Document</div>
                   {!pdfFile ? (
+                    <>
                     <div
                       className={`upload-zone${dragging ? " drag" : ""}`}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => fileRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter" && e.key !== " ") return;
+                        e.preventDefault();
+                        fileRef.current?.click();
+                      }}
                       onDragOver={(e) => {
                         e.preventDefault();
                         setDragging(true);
@@ -2652,15 +2676,18 @@ function App() {
                         <br />
                         Thai / English TOR document
                       </div>
-                      <input
-                        ref={fileRef}
-                        type="file"
-                        accept="application/pdf"
-                        className="file-input"
-                        aria-label="Choose a PDF file"
-                        onChange={(e) => handleFile(e.target.files[0])}
-                      />
                     </div>
+                    {/* Beside the button, not in it: a control inside a button is
+                        not reachable for a screen reader. */}
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="application/pdf"
+                      className="file-input"
+                      aria-label="Choose a PDF file"
+                      onChange={(e) => handleFile(e.target.files[0])}
+                    />
+                    </>
                   ) : (
                     <>
                       <div className="file-badge">
@@ -3313,27 +3340,27 @@ function App() {
                 </div>
                 <div className="lib-scroll">
                   {lib.map((item) => (
-                    <div
-                      key={item.id}
-                      className="lib-item"
-                      onClick={() => applyLib(item)}
-                    >
+                    <div key={item.id} className="lib-item">
                       <div className="lib-item-top">
-                        <div>
-                          <div
+                        <button
+                          type="button"
+                          className="lib-use"
+                          onClick={() => applyLib(item)}
+                        >
+                          <span
                             className={`lib-item-label lib-label-${item.status}`}
                           >
                             {item.label}
-                          </div>
-                          <div className="lib-item-text">{item.text}</div>
-                        </div>
+                          </span>
+                          <span className="lib-item-text">{item.text}</span>
+                        </button>
                         <button
                           className="lib-remove"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setLib((l) => l.filter((x) => x.id !== item.id));
-                          }}
+                          onClick={() =>
+                            setLib((l) => l.filter((x) => x.id !== item.id))
+                          }
                           title="Remove"
+                          aria-label={`Remove “${item.label}”`}
                         >
                           ×
                         </button>

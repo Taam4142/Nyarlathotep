@@ -421,4 +421,33 @@ describe("App smoke tests", () => {
     window.dispatchEvent(new Event("pagehide"));
     expect(localStorage.getItem(STORAGE_KEY)).toContain("last words");
   });
+
+  it("a window takes the focus, keeps it, and gives it back", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const opener = screen.getByRole("button", { name: /How to use/ });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "How to use Nyarlathotep" });
+    const close = within(dialog).getByRole("button", { name: "Close" });
+    const gotIt = within(dialog).getByRole("button", { name: "Got it" });
+    expect(close).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(gotIt).toHaveFocus();
+    await user.tab();
+    expect(close).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(opener).toHaveFocus();
+  });
+
+  it("the PDF box and the library work with the keyboard", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText<HTMLInputElement>("Choose a PDF file");
+    let opened = 0;
+    input.click = () => void opened++;
+    screen.getByRole("button", { name: /Click or drag PDF/ }).focus();
+    await user.keyboard("{Enter} ");
+    expect(opened).toBe(2);
+    expect(screen.getByRole("button", { name: /^Comply — Standard/ })).toBeInTheDocument();
+  });
 });
