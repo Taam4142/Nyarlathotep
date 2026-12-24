@@ -1,4 +1,4 @@
-import type { Row } from "./types";
+import type { Row, Status } from "./types";
 
 // Pure array operations for the matrix rows. The UI calls these by row `id`
 // (never by on-screen index) so they stay correct even when the table shows a
@@ -38,4 +38,27 @@ export function moveByOffset(rows: Row[], id: Row["id"], dir: -1 | 1): Row[] {
   const next = [...rows];
   [next[i], next[j]] = [next[j], next[i]];
   return next;
+}
+
+/**
+ * Put a standard answer into the EMPTY remarks of every row with this status.
+ * A remark that someone wrote is work, and it stays: `kept` counts those.
+ */
+export function fillEmptyRemarks(
+  rows: Row[],
+  status: Status,
+  text: string,
+): { rows: Row[]; filled: number; kept: number } {
+  let filled = 0;
+  let kept = 0;
+  const next = rows.map((r) => {
+    if (r.status !== status) return r;
+    if (r.remarks.trim()) {
+      kept++;
+      return r;
+    }
+    filled++;
+    return { ...r, remarks: text };
+  });
+  return { rows: filled ? next : rows, filled, kept };
 }

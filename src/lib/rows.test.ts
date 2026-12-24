@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { insertAfterId, reorderByIds, moveByOffset, indexOfId } from "./rows";
+import {
+  insertAfterId,
+  reorderByIds,
+  moveByOffset,
+  indexOfId,
+  fillEmptyRemarks,
+} from "./rows";
 import type { Row } from "./types";
 
 const mk = (id: string): Row => ({
@@ -54,5 +60,23 @@ describe("row ops", () => {
     reorderByIds(rows, "a", "c");
     moveByOffset(rows, "b", 1);
     expect(ids(rows)).toEqual(before);
+  });
+});
+
+describe("fillEmptyRemarks", () => {
+  it("fills only empty remarks of that status", () => {
+    const rows: Row[] = [
+      mk("a"),
+      { ...mk("b"), remarks: "own words" },
+      { ...mk("c"), status: "partial" },
+    ];
+    const out = fillEmptyRemarks(rows, "comply", "Comply.");
+    expect(out.rows.map((r) => r.remarks)).toEqual(["Comply.", "own words", ""]);
+    expect([out.filled, out.kept]).toEqual([1, 1]);
+  });
+
+  it("returns the same array when there is nothing to fill", () => {
+    const rows: Row[] = [{ ...mk("a"), remarks: "x" }];
+    expect(fillEmptyRemarks(rows, "comply", "y").rows).toBe(rows);
   });
 });

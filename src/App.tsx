@@ -70,7 +70,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { insertAfterId, reorderByIds } from "./lib/rows";
+import { insertAfterId, reorderByIds, fillEmptyRemarks } from "./lib/rows";
 import { assessTextQuality } from "./lib/textquality";
 import { matchesQuery, findDuplicateIds } from "./lib/review";
 import { displayRectToSource, normalizeDrag, cropToJpeg } from "./lib/snip";
@@ -276,8 +276,8 @@ function HelpModal({ open, onClose }) {
             </li>
             <li>
               <strong>Comply Library</strong> (left) — click a saved item to fill a
-              standard response into the selected row (or every row of that
-              status).
+              standard response into the selected row (or into every empty remark
+              of that status).
             </li>
             <li>
               <strong>Find · bulk-set · de-dupe</strong> — search rows by text,
@@ -1714,17 +1714,31 @@ function App() {
           // would hide the very change this click just made. No-op on desktop.
           setDrawerOpen(false);
           if (selectedRow !== null) {
-            upd(selectedRow, "remarks", item.text);
-            setSelectedRow(null);
-          } else {
+            // The row stays selected, so a second click changes this row again
+            // and not every row of that status.
+            commit();
             setRows((r) =>
               r.map((row) =>
-                row.status === item.status
-                  ? { ...row, remarks: item.text }
-                  : row,
+                row.id === selectedRow ? { ...row, remarks: item.text } : row,
               ),
             );
+            const at = rows.findIndex((r) => r.id === selectedRow);
+            const old = rows[at]?.remarks.trim();
+            if (old && old !== item.text)
+              setInfo(`Replaced the remark of row ${at + 1}. Undo brings it back.`);
+            return;
           }
+          const { rows: next, filled, kept } = fillEmptyRemarks(rows, item.status, item.text);
+          if (filled) {
+            commit();
+            setRows(next);
+          }
+          setInfo(
+            (filled
+              ? `Filled ${nRows(filled)} with “${item.label}”. Undo takes it back.`
+              : `No empty remark in the rows with “${STATUS_LABELS[item.status]}”.`) +
+              (kept ? ` ${nRows(kept)} ${kept === 1 ? "keeps its" : "keep their"} own remark.` : ""),
+          );
         };
 
         const addLibItem = () => {
@@ -3102,7 +3116,7 @@ function App() {
                   <div className="sb-hint">
                     {selectedRow !== null
                       ? "Row selected — click item to apply to that row only."
-                      : "Click item to fill all matching-status rows. Or select a row first."}
+                      : "Click an item: it fills the empty remarks of its status. Or select a row first."}
                   </div>
                 </div>
                 <div className="lib-scroll">

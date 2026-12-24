@@ -303,4 +303,24 @@ describe("App smoke tests", () => {
       window.matchMedia = original;
     }
   });
+
+  it("a library item fills empty remarks and never overwrites one", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addRow(user);
+    await addRow(user);
+    for (const status of screen.getAllByLabelText("Compliance status"))
+      await user.selectOptions(status, "comply");
+    const [first, second] = screen.getAllByLabelText("Remarks");
+    await user.type(first, "my own words");
+    await user.click(document.querySelectorAll("td.c-no")[0]); // no row selected
+    await user.click(screen.getByText("Comply — Standard"));
+    expect(first).toHaveValue("my own words");
+    expect(second).toHaveValue(
+      "Comply. Refer to system design documentation and technical proposal.",
+    );
+    expect(screen.getByText(/1 row keeps its own remark/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(second).toHaveValue("");
+  });
 });
