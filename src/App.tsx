@@ -1269,8 +1269,11 @@ function App() {
               return false; // text layer unreadable → let OCR run
             }
             const q = assessTextQuality(dText);
-            const parsed = q.usable ? structureWithoutAI(dText) : [];
-            if (!q.usable || parsed.length === 0) {
+            // Browser OCR reads wrong NUMBERS, and nothing shows it (lib/ocrtrust.ts).
+            // Damaged Thai words are the smaller evil, so there the text stays.
+            const keep = q.usable || (q.thaiOnly && ocrLabel === "Browser");
+            const parsed = keep ? structureWithoutAI(dText) : [];
+            if (parsed.length === 0) {
               setInfo(
                 `Digital PDF, but its text layer looked unreliable (${q.reason || "no rows"}) — using ${ocrLabel} OCR instead.`,
               );
@@ -1289,11 +1292,13 @@ function App() {
               ),
             );
             setLoadPct(100);
-            (emptyPages(dText).length ? setWarning : setInfo)(
-              "Digital PDF — read its exact text layer instantly, skipping OCR (lossless, free). If the Thai looks garbled, re-run with OCR." +
+            (q.usable && !emptyPages(dText).length ? setInfo : setWarning)(
+              (q.usable
+                ? "Digital PDF — read its exact text layer instantly, skipping OCR (lossless, free). If the Thai looks garbled, re-run with OCR."
+                : `Read the text of the PDF. ⚠ ${q.reason}. For correct Thai, use Typhoon.`) +
                 leftOutNote(dText),
             );
-            setOcrFallback(ocrLabel);
+            setOcrFallback(q.usable ? ocrLabel : null);
             setTimeout(() => {
               setLoading(false);
               setLoadPct(null);
@@ -1485,6 +1490,7 @@ function App() {
               setLoadMsg("Structuring text…");
               setLoadSub("Splitting into rows");
               setLoadPct(92);
+              const quality = assessTextQuality(dText);
               const parsedRows = structureWithoutAI(dText);
               if (parsedRows.length === 0)
                 throw new Error(
@@ -1504,7 +1510,8 @@ function App() {
               setLoadPct(100);
               setWarning(
                 "Extracted the PDF's embedded text exactly (no AI). Each line is a row — review the boundaries and adjust. For AI-structured requirement rows, switch to Claude or Gemini." +
-                  leftOutNote(dText),
+                  leftOutNote(dText) +
+                  (quality.usable ? "" : ` ⚠ Check the text layer: ${quality.reason}. For this PDF, use an OCR engine like Typhoon.`),
               );
               setTimeout(() => {
                 setLoading(false);

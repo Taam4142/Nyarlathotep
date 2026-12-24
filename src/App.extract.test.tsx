@@ -87,4 +87,17 @@ describe("choosing a PDF and extracting it", () => {
     expect(screen.getByText(/Page 2 has no text/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Re-run with Typhoon OCR" })).toBeInTheDocument();
   });
+
+  it("keeps damaged Thai text with Browser OCR, which would read wrong numbers", async () => {
+    pdf.text = "1.1 ตู้ควบคุม จานวน 2 ตู้ ตามข้อกาหนด\n1.2 สายไฟ จานวน 1 ชุด";
+    const user = userEvent.setup();
+    render(<App />);
+    await user.selectOptions(screen.getByLabelText("Extraction engine"), "browser");
+    await load(user);
+    await user.click(extractButton());
+    await finished();
+    expect(remarks()).toHaveLength(2);
+    expect(screen.getByText(/damaged in it, as in “จานวน”.*use Typhoon/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Re-run/ })).not.toBeInTheDocument();
+  });
 });

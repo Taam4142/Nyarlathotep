@@ -29,6 +29,13 @@ describe("matchesQuery", () => {
   });
 });
 
+describe("matchesQuery — Thai", () => {
+  it("finds ำ however the PDF stores it", () => {
+    const row = mkRow({ requirement: "ไม่ต\u0E4D\u0E48\u0E32กว่า 10 นิ้ว" }); // ํ + ่ + า
+    expect(matchesQuery(row, "ไม่ต่ำกว่า")).toBe(true);
+  });
+});
+
 describe("normalizeReq", () => {
   it("collapses whitespace and lowercases", () => {
     expect(normalizeReq("  The   System \n shall ")).toBe("the system shall");
