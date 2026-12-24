@@ -890,6 +890,7 @@
       }
       .c-ref {
         width: 80px;
+        min-width: 80px;
       }
       .c-page {
         width: 56px;
@@ -921,8 +922,11 @@
       .c-cat {
         width: 110px;
       }
+      /* Wide enough for "✗ Not Comply" and "○ Not checked" beside the arrow. It read
+         "✗ Not Co", and only "✓" on a tablet. */
       .c-sts {
-        width: 120px;
+        width: 158px;
+        min-width: 158px;
       }
       .c-rem {
         min-width: 180px;
@@ -933,6 +937,47 @@
       .c-sel {
         width: 34px;
         text-align: center;
+      }
+      th.c-req {
+        white-space: normal;
+      }
+      /* A tablet, or the table beside the open panel: the other columns get
+         narrower, so that the status keeps its words. Measured at 720, 820, 1024,
+         1120, 1280, 1366 and 1440px. */
+      @media (min-width: 700px) and (max-width: 959px),
+        (min-width: 1120px) and (max-width: 1279px) {
+        th {
+          padding: 11px 6px;
+        }
+        .td-p {
+          padding: 8px 6px;
+        }
+        .c-ref {
+          width: 66px;
+          min-width: 66px;
+        }
+        .c-page {
+          width: 44px;
+        }
+        .c-req {
+          min-width: 180px;
+        }
+        .c-cat {
+          width: 98px;
+        }
+        .c-sts {
+          width: 146px;
+          min-width: 146px;
+        }
+        .c-rem {
+          min-width: 140px;
+        }
+      }
+      @media (min-width: 700px) and (max-width: 819px) {
+        /* The category gives its place to the requirement. */
+        .c-cat {
+          display: none;
+        }
       }
 
       /* review tools (F5): row select, search, bulk bar, duplicate flag */
