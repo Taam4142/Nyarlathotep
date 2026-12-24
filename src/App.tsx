@@ -590,6 +590,7 @@ function SortableRow({
       ref={setNodeRef}
       style={style}
       role="row"
+      data-row={row.id}
       className={`${selectedRow === row.id ? "sel-row" : ""}${selected ? " bulk-row" : ""}`}
       // A click into a field selects its row (onFocus). A click beside the fields
       // selects it too, and a second one takes the selection back.
@@ -869,6 +870,10 @@ function App() {
         );
         const showSource = distinctSources.size > 1;
         const [selectedRow, setSelectedRow] = useState(null);
+        // Rows that stay on the screen although the filter or the search does not
+        // match them, until the filter or the search changes.
+        const [keep, setKeep] = useState(() => new Set());
+        useEffect(() => setKeep((k) => (k.size ? new Set() : k)), [filter, query]);
         // A row that the filter or the search hides must not stay selected: the
         // library would fill it unseen.
         useEffect(() => setSelectedRow(null), [filter, query]);
@@ -977,9 +982,14 @@ function App() {
             ref: `CL-${String(rows.length + 1).padStart(3, "0")}`,
           });
           setRows((p) => [...p, r]);
+          // A filter or a search would hide the new row. The cursor then went into
+          // the last VISIBLE requirement, and typing changed the words of the TOR.
+          setFilter("all");
+          setQuery("");
           setTimeout(() => {
-            const ta = tableRef.current?.querySelectorAll("textarea");
-            if (ta && ta.length) ta[ta.length - 2]?.focus();
+            tableRef.current
+              ?.querySelector<HTMLTextAreaElement>(`tr[data-row="${r.id}"] .c-req textarea`)
+              ?.focus();
           }, 60);
         };
         // Attach a snipped figure to a row (or a new one). From SnipModal.
@@ -1004,15 +1014,13 @@ function App() {
             );
           }
         };
-        // Insert a blank row directly below `id`; it inherits the neighbor's
-        // status so it stays visible even when a status filter is active.
+        // Insert a blank row directly below `id`. It is "Not checked" like every new
+        // row; `keep` shows it also while a filter is active.
         const insertAfter = (id) => {
           commit();
-          setRows((p) => {
-            const i = p.findIndex((row) => row.id === id);
-            const nr = mkRow({ status: i >= 0 ? p[i].status : "open" });
-            return insertAfterId(p, id, nr);
-          });
+          const nr = mkRow();
+          setRows((p) => insertAfterId(p, id, nr));
+          setKeep((k) => new Set(k).add(nr.id));
         };
         const sensors = useSensors(
           useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -2160,10 +2168,13 @@ function App() {
 
         const filtered = useMemo(() => {
           let out =
-            filter === "all" ? rows : rows.filter((r) => r.status === filter);
-          if (query.trim()) out = out.filter((r) => matchesQuery(r, query));
+            filter === "all"
+              ? rows
+              : rows.filter((r) => r.status === filter || keep.has(r.id));
+          if (query.trim())
+            out = out.filter((r) => matchesQuery(r, query) || keep.has(r.id));
           return out;
-        }, [rows, filter, query]);
+        }, [rows, filter, query, keep]);
 
         // Near-duplicate requirement rows (by normalized text), for flagging.
         const dupIds = useMemo(() => findDuplicateIds(rows), [rows]);

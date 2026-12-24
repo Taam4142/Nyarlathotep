@@ -339,4 +339,23 @@ describe("App smoke tests", () => {
     await user.click(screen.getByRole("button", { name: "Partial" }));
     expect(screen.queryByText(/Row 2 is selected/)).not.toBeInTheDocument();
   });
+
+  it("a new row is visible and has the cursor, also while a filter is on", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addRow(user);
+    await user.type(screen.getByLabelText("Requirement text, verbatim"), "TOR text");
+    await user.selectOptions(screen.getByLabelText("Compliance status"), "notcomply");
+    await user.click(screen.getByRole("button", { name: "Not Comply" }));
+
+    await addRow(user);
+    await user.keyboard("NEW");
+    const texts = screen.getAllByLabelText<HTMLTextAreaElement>("Requirement text, verbatim");
+    expect(texts.map((t) => t.value)).toEqual(["TOR text", "NEW"]);
+
+    // "+" on a row keeps the filter and still shows the new row.
+    await user.click(screen.getByRole("button", { name: "Not Comply" }));
+    await user.click(screen.getByRole("button", { name: "Insert row below" }));
+    expect(screen.getAllByLabelText("Requirement text, verbatim")).toHaveLength(2);
+  });
 });
