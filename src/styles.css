@@ -1197,6 +1197,10 @@
         resize: none;
         line-height: 1.7;
         min-height: 40px;
+        /* As high as the text. Two lines and a 5px scroll bar hid the end of the
+           requirement: 47 of 80 rows of a 3-page TOR were cut at 1366px. Browsers
+           without field-sizing keep the two lines. */
+        field-sizing: content;
       }
       .cell-in:focus {
         background: var(--sur2);
