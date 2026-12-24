@@ -139,6 +139,19 @@ function useMediaQuery(query) {
 }
 
 /**
+ * Names of keys, prices, limits: for the person who runs the server, once. Closed,
+ * because in 9px letters above the library they left it 205px on a laptop.
+ */
+function Setup({ children }) {
+  return (
+    <details className="setup">
+      <summary>Setup</summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
+/**
  * Focus for a window over the page: it goes in when the window opens, Tab keeps it
  * inside, and it returns to where it was. Without this, Tab went on through the
  * page behind the window.
@@ -2716,7 +2729,7 @@ function App() {
                       {pdfType && (
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             marginTop: 5,
                             color:
                               pdfType === "digital"
@@ -2787,7 +2800,7 @@ function App() {
                       {testStatus && testStatus !== "testing" && (
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             padding: "6px 8px",
                             borderRadius: 3,
                             lineHeight: 1.55,
@@ -2804,13 +2817,7 @@ function App() {
                           {testMsg}
                         </div>
                       )}
-                      <div
-                        style={{
-                          fontSize: 9,
-                          color: "var(--txt3)",
-                          lineHeight: 1.6,
-                        }}
-                      >
+                      <Setup>
                         Best free Thai OCR. Needs{" "}
                         <strong style={{ color: "var(--comply)" }}>
                           TYPHOON_API_KEY
@@ -2822,7 +2829,7 @@ function App() {
                         (free tier: 20 req/min). Rows are split heuristically —
                         review boundaries, or use Typhoon as the OCR feeder under
                         Claude/Gemini for AI-structured rows.
-                      </div>
+                      </Setup>
                     </div>
                   </div>
                 )}
@@ -2851,7 +2858,7 @@ function App() {
                       {testStatus && testStatus !== "testing" && (
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             padding: "6px 8px",
                             borderRadius: 3,
                             lineHeight: 1.55,
@@ -2865,7 +2872,7 @@ function App() {
                           {testMsg}
                         </div>
                       )}
-                      <div style={{ fontSize: 9, color: "var(--txt3)", lineHeight: 1.6 }}>
+                      <Setup>
                         Needs{" "}
                         <strong style={{ color: "var(--info)" }}>IAPP_API_KEY</strong>{" "}
                         in Cloudflare Pages env vars — key from{" "}
@@ -2874,7 +2881,7 @@ function App() {
                         plain-text endpoint). Digital PDFs still use their own text
                         layer for free. Rows are split heuristically — review
                         boundaries.
-                      </div>
+                      </Setup>
                     </div>
                   </div>
                 )}
@@ -2898,7 +2905,7 @@ function App() {
                       </div>
                       <div
                         style={{
-                          fontSize: 10,
+                          fontSize: 12,
                           color: "var(--txt3)",
                           lineHeight: 1.65,
                         }}
@@ -2941,7 +2948,7 @@ function App() {
                       </div>
                       <div
                         style={{
-                          fontSize: 10,
+                          fontSize: 12,
                           color: "var(--txt3)",
                           lineHeight: 1.65,
                         }}
@@ -3011,7 +3018,7 @@ function App() {
                       {testStatus && testStatus !== "testing" && (
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             padding: "6px 8px",
                             borderRadius: 3,
                             lineHeight: 1.55,
@@ -3028,20 +3035,14 @@ function App() {
                           {testMsg}
                         </div>
                       )}
-                      <div
-                        style={{
-                          fontSize: 9,
-                          color: "var(--txt3)",
-                          lineHeight: 1.6,
-                        }}
-                      >
+                      <Setup>
                         Get free key at{" "}
                         <strong style={{ color: "var(--info)" }}>
                           aistudio.google.com
                         </strong>{" "}
                         → API Keys. Free tier: 1,500 req/day on Flash. No
                         billing required. Cleared on reload.
-                      </div>
+                      </Setup>
                     </div>
                   </div>
                 )}
@@ -3080,7 +3081,7 @@ function App() {
                       {testStatus && testStatus !== "testing" && (
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             padding: "6px 8px",
                             borderRadius: 3,
                             lineHeight: 1.55,
@@ -3096,14 +3097,7 @@ function App() {
                           {testMsg}
                         </div>
                       )}
-                      <div
-                        style={{
-                          fontSize: 9,
-                          color: "var(--txt3)",
-                          lineHeight: 1.6,
-                          marginTop: 6,
-                        }}
-                      >
+                      <Setup>
                         Requires{" "}
                         <strong style={{ color: "var(--amber)" }}>
                           ANTHROPIC_API_KEY
@@ -3113,7 +3107,7 @@ function App() {
                           console.anthropic.com
                         </strong>
                         . Claude.ai subscription ≠ API credits.
-                      </div>
+                      </Setup>
                     </div>
                   </div>
                 )}
@@ -3139,7 +3133,7 @@ function App() {
                           style={{
                             flex: "1 1 45%",
                             fontFamily: "inherit",
-                            fontSize: 9,
+                            fontSize: 12,
                             fontWeight: 600,
                             letterSpacing: ".03em",
                             padding: "5px 4px",
@@ -3150,7 +3144,7 @@ function App() {
                             transition: "all .15s",
                             background:
                               ocrEngine === v ? "var(--amber)" : "transparent",
-                            color: ocrEngine === v ? "#0c0e14" : "var(--txt3)",
+                            color: ocrEngine === v ? "var(--on-amber)" : "var(--txt3)",
                             borderColor:
                               ocrEngine === v ? "var(--amber)" : "var(--bdr2)",
                           }}
@@ -3176,7 +3170,7 @@ function App() {
                         </div>
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--txt3)",
                             lineHeight: 1.6,
                           }}
@@ -3204,7 +3198,7 @@ function App() {
                         </div>
                         <div
                           style={{
-                            fontSize: 9,
+                            fontSize: 12,
                             color: "var(--txt3)",
                             lineHeight: 1.6,
                           }}
@@ -3235,7 +3229,7 @@ function App() {
                         <div className="key-panel-title" style={{ color: "var(--info)" }}>
                           ◈ OpenThai 2.1 (iApp) — Thai, paid per page
                         </div>
-                        <div style={{ fontSize: 9, color: "var(--txt3)", lineHeight: 1.6 }}>
+                        <div style={{ fontSize: 12, color: "var(--txt3)", lineHeight: 1.6 }}>
                           Reads each page via the{" "}
                           <code style={{ color: "var(--info)" }}>/api/openthai</code>{" "}
                           proxy. Needs{" "}
@@ -3260,7 +3254,7 @@ function App() {
                         </div>
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--txt3)",
                             lineHeight: 1.6,
                           }}
@@ -3287,7 +3281,7 @@ function App() {
                         </div>
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--txt3)",
                             lineHeight: 1.6,
                           }}
@@ -3313,7 +3307,7 @@ function App() {
                         </div>
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--txt3)",
                             lineHeight: 1.6,
                           }}

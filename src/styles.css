@@ -493,6 +493,18 @@
         align-items: center;
         gap: 6px;
       }
+      .setup {
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--txt3);
+      }
+      .setup summary {
+        color: var(--txt2);
+        cursor: pointer;
+      }
+      .setup[open] summary {
+        margin-bottom: 4px;
+      }
       .key-input {
         font-family: inherit;
         font-size: 12px;
