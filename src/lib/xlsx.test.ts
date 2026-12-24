@@ -224,4 +224,11 @@ describe("sheetName", () => {
       matrixToWorkbook({ rows: [mkRow()], project, showTr: false, showCat: false }),
     ).not.toThrow();
   });
+
+  it("prints on A4 across, one page wide, with the headings on every page", () => {
+    const ws = matrixToWorkbook({ rows: [mkRow()], project: "P", showTr: false, showCat: true }).worksheets[0];
+    expect(ws.pageSetup).toMatchObject({ orientation: "landscape", fitToWidth: 1, fitToHeight: 0 });
+    const at = headerRowNumber(ws);
+    expect(ws.pageSetup.printTitlesRow).toBe(`${at}:${at}`);
+  });
 });

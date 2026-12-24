@@ -17,6 +17,10 @@ function argb(hex: string): string {
   return "FF" + hex.replace("#", "").toUpperCase();
 }
 
+/** About how many lines a text needs in a column of `width` characters. */
+const lineCount = (text: string, width: number): number =>
+  text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil([...line].length / width)), 0);
+
 const THIN = { style: "thin" as const, color: { argb: "FFD5D9E0" } };
 const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN };
 
@@ -67,7 +71,19 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Nyarlathotep";
   wb.created = new Date();
-  const ws = wb.addWorksheet(sheetName(project));
+  const ws = wb.addWorksheet(sheetName(project), {
+    // A4 across, as wide as the page. Printed as it was, 25 rows took 8 pages, with
+    // the status of a requirement on another sheet than its text.
+    pageSetup: {
+      paperSize: 9,
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
+    },
+    headerFooter: { oddFooter: "&C&P / &N" },
+  });
 
   // Column widths, in order. Page and Source sit next to Reference: all three
   // answer "which requirement is this and where do I find it".
@@ -122,6 +138,7 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
     c.border = BORDER;
   });
   ws.views = [{ state: "frozen", ySplit: header.number }];
+  ws.pageSetup.printTitlesRow = `${header.number}:${header.number}`; // on every printed page
 
   // Data rows.
   rows.forEach((row, i) => {
@@ -162,8 +179,13 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
     // against the centred "Page" header. Centre it explicitly to match.
     if (pageCol > 0)
       r.getCell(pageCol).alignment = { vertical: "top", horizontal: "center" };
-    // Taller row so the anchored figure (added later) has space to show.
-    if (row.image) r.height = 86;
+    // Taller row so the anchored figure (added later) has space to show — and
+    // never lower than its text, which a fixed height would cut off.
+    if (row.image)
+      r.height = Math.max(
+        86,
+        21 * Math.max(lineCount(row.requirement, 62), lineCount(row.remarks, 52)),
+      );
   });
 
   return wb;
