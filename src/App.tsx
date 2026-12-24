@@ -1327,7 +1327,7 @@ function App() {
             return (
               emptyNote(text) +
               (n
-                ? ` ${n} ${n === 1 ? "line was" : "lines were"} left out (page numbers, signatures).`
+                ? ` ${n} ${n === 1 ? "line was" : "lines were"} left out (headers, page numbers, signatures).`
                 : "")
             );
           };
@@ -1441,7 +1441,7 @@ function App() {
               // numerals while reporting high confidence, so "review the Thai"
               // was too vague to act on — see lib/ocrtrust.ts for the measurements.
               setWarning(
-                browserOcrWarning(mapped, countPageFurniture(ocrText)),
+                browserOcrWarning(mapped) + leftOutNote(ocrText),
               );
               setTimeout(() => {
                 setLoading(false);

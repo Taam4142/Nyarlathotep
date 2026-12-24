@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { isPageFurniture, countPageFurniture, emptyPages } from "./furniture";
+import {
+  isPageFurniture,
+  countPageFurniture,
+  emptyPages,
+  bodyLines,
+} from "./furniture";
 
 describe("isPageFurniture", () => {
   // Lines taken verbatim from a real scanned AMR TOR, OCR damage included.
@@ -90,5 +95,37 @@ describe("emptyPages", () => {
 
   it("is empty for a document where every page has text", () => {
     expect(emptyPages(doc("1.1 ตู้ควบคุมไฟฟ้า", "1.2 สายไฟและท่อร้อยสาย"))).toEqual([]);
+  });
+});
+
+describe("bodyLines — headers and footers", () => {
+  const doc = (...pages: string[]) => pages.join("\n--- PAGE BREAK ---\n");
+  const page = (n: number, ...body: string[]) =>
+    [`ประกวดราคาเลขที่ 15/2569 หน้า ${n} จาก 4`, ...body, `${n}`].join("\n");
+
+  it("leaves out the header and the page number that every page has", () => {
+    const raw = doc(page(1, "1.1 ตู้ควบคุม"), page(2, "1.2 สายไฟ"), page(3, "1.3 ท่อ"), page(4, "1.4 ราง"));
+    expect(bodyLines(raw)).toEqual([["1.1 ตู้ควบคุม"], ["1.2 สายไฟ"], ["1.3 ท่อ"], ["1.4 ราง"]]);
+    expect(countPageFurniture(raw)).toBe(8);
+  });
+
+  // The page numbers of four public TORs. In the third one the PDF has lost letters.
+  it.each([
+    (n: number) => `TOR จ้างเหมาควบคุมดูแลระบบวิศวกรรม ${n} - 27`,
+    (n: number) => `แผ่นที่ ${n} ของ 38 แผ่น`,
+    (n: number) => `แผนท่ี ${n} ของ 31 แผน`,
+    (n: number) => `งานจัดทำระบบ SCADA\n- ${n} –`,
+  ])("leaves out the page number of form %#", (header) => {
+    const raw = doc(...[1, 2, 3].map((n) => `${header(n)}\n${n}. ข้อกำหนด`));
+    expect(bodyLines(raw)).toEqual([["1. ข้อกำหนด"], ["2. ข้อกำหนด"], ["3. ข้อกำหนด"]]);
+  });
+
+  it("keeps requirements that differ only in their clause number", () => {
+    const raw = doc("1.1 งานไฟฟ้า", "2.1 งานไฟฟ้า", "3.1 งานไฟฟ้า");
+    expect(bodyLines(raw).flat()).toHaveLength(3);
+  });
+
+  it("removes nothing by repetition from a document of two pages", () => {
+    expect(bodyLines(doc("หัวข้อเดียวกัน", "หัวข้อเดียวกัน")).flat()).toHaveLength(2);
   });
 });

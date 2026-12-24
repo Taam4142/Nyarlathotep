@@ -3,7 +3,7 @@ import { fileToBase64 } from "./pdf";
 import { fetchWithRetry } from "./net";
 import type { ExtractedItem, Extraction, PdfType, Row } from "./types";
 import { matchClauseRef } from "./clauseref";
-import { isPageFurniture, PAGE_BREAK_LINE } from "./furniture";
+import { bodyLines } from "./furniture";
 
 export function isLikelyTranslated(txt: string): boolean {
   return !/[฀-๿]/.test(txt) && txt.trim().length > 0;
@@ -152,26 +152,19 @@ export function structureWithoutAI(
     category: string;
     page: number;
   }[] = [];
-  let page = 1;
 
-  for (const raw of rawText.split("\n")) {
-    const line = raw.trim();
-
-    if (line === PAGE_BREAK_LINE) {
-      page++;
-      continue;
+  // bodyLines drops the header, the committee signature block and the page
+  // number that every TOR page carries. Never requirements, and their share grows
+  // with page count. The count removed is reported to the user, so this is not
+  // silent.
+  bodyLines(rawText).forEach((lines, i) => {
+    for (const line of lines) {
+      const ref =
+        matchClauseRef(line) ??
+        `CL-${String(rows.length + 1).padStart(3, "0")}`;
+      rows.push({ ref, requirement: line, category: "General", page: i + 1 });
     }
-    if (line.length === 0) continue;
-    // Drop the committee signature block and page number every TOR page
-    // carries. Never requirements, and their share grows with page count.
-    // The count removed is reported to the user, so this is not silent.
-    if (isPageFurniture(line)) continue;
-
-    const ref =
-      matchClauseRef(line) ??
-      `CL-${String(rows.length + 1).padStart(3, "0")}`;
-    rows.push({ ref, requirement: line, category: "General", page });
-  }
+  });
   return rows;
 }
 

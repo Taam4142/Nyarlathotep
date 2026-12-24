@@ -90,9 +90,57 @@ const linesByPage = (rawText: string): string[][] =>
     .split(PAGE_BREAK_LINE)
     .map((page) => page.split("\n").map((l) => l.trim()).filter(Boolean));
 
-/** How many lines of a raw extracted text are page furniture. */
+/** Only the first and last three lines of a page can be a header or a footer. */
+const EDGE = 3;
+const isAtEdge = (i: number, length: number) => i < EDGE || i >= length - EDGE;
+
+/**
+ * A header is the same on every page except for its page number: "… หน้า 3 จาก 24",
+ * "TOR จ้างเหมา… 3 - 27", "แผ่นที่ 3 ของ 38 แผ่น", or a number alone on its line. Nothing
+ * else may differ: "1.1 งานไฟฟ้า" and "2.1 งานไฟฟ้า" are two requirements.
+ */
+const edgeKey = (line: string): string =>
+  line
+    .replace(/^[\s\-–—]*[0-9๐-๙]{1,4}[\s\-–—]*$/, "#")
+    .replace(/(หน้า(?:ที่)?|page|p\.)\s*[0-9๐-๙]+(?:\s*(?:จาก|of|\/)\s*[0-9๐-๙]+)?/gi, "$1 #")
+    // Page and total at the end. "แผ่น" also without its tone mark, as many PDFs give it.
+    .replace(
+      /[0-9๐-๙]{1,4}\s*(?:จาก|ของ|of|[/–—-])\s*([0-9๐-๙]{1,4}\s*(?:แผ\S{0,2}น|หน\S{0,2}า)?\s*)$/i,
+      "# $1",
+    )
+    .replace(/\s+/g, " ");
+
+/** Lines at the edge of more than half of the pages, on three pages at least. */
+function repeatedLines(pages: string[][]): Set<string> {
+  const withText = pages.filter((page) => page.length);
+  const seen = new Map<string, number>();
+  for (const page of withText) {
+    const edge = page.filter((_, i) => isAtEdge(i, page.length)).map(edgeKey);
+    for (const key of new Set(edge)) seen.set(key, (seen.get(key) ?? 0) + 1);
+  }
+  return new Set(
+    [...seen].filter(([, n]) => n >= 3 && n > withText.length / 2).map(([key]) => key),
+  );
+}
+
+/**
+ * The lines of each page that become rows: without signatures and page numbers,
+ * and without the header that stands on every page and became a row on each one.
+ */
+export function bodyLines(rawText: string): string[][] {
+  const pages = linesByPage(rawText);
+  const repeated = repeatedLines(pages);
+  return pages.map((page) =>
+    page.filter(
+      (line, i) =>
+        !isPageFurniture(line) && !(isAtEdge(i, page.length) && repeated.has(edgeKey(line))),
+    ),
+  );
+}
+
+/** How many lines of a raw extracted text do not become rows. */
 export function countPageFurniture(rawText: string): number {
-  return linesByPage(rawText).flat().filter(isPageFurniture).length;
+  return linesByPage(rawText).flat().length - bodyLines(rawText).flat().length;
 }
 
 /** A page that says something has more letters than this; a stamp can leave a few. */
@@ -104,8 +152,7 @@ const MIN_PAGE_LETTERS = 10;
  * as digital and these pages were left out without a word.
  */
 export function emptyPages(rawText: string): number[] {
-  return linesByPage(rawText).flatMap((lines, i) => {
-    const text = lines.filter((l) => !isPageFurniture(l)).join("");
-    return count(text, /[A-Za-z0-9\u0E00-\u0E7F]/g) < MIN_PAGE_LETTERS ? [i + 1] : [];
-  });
+  return bodyLines(rawText).flatMap((lines, i) =>
+    count(lines.join(""), /[A-Za-z0-9\u0E00-\u0E7F]/g) < MIN_PAGE_LETTERS ? [i + 1] : [],
+  );
 }
