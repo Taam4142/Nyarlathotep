@@ -8,11 +8,20 @@ import App from "./App";
 // Choosing a PDF and extracting it. Only the PDF itself is replaced, because
 // jsdom cannot run pdf.js: each test says what the text layer holds, and
 // everything after that is the real app.
-const pdf = vi.hoisted(() => ({ type: "digital", text: "" }));
+const pdf = vi.hoisted(() => ({
+  type: "digital",
+  text: "",
+  /** While set, reading waits for it (and for the signal of a cancel). */
+  hold: null as Promise<void> | null,
+}));
 vi.mock("./lib/pdf", async (original) => ({
   ...(await original<typeof import("./lib/pdf")>()),
   detectPDFType: async () => pdf.type,
-  extractDigitalText: async () => pdf.text,
+  extractDigitalText: async (_file: File, _progress: unknown, signal?: AbortSignal) => {
+    await pdf.hold;
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    return pdf.text;
+  },
 }));
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -33,6 +42,7 @@ const finished = () =>
 beforeEach(() => {
   localStorage.clear();
   pdf.type = "digital";
+  pdf.hold = null;
   pdf.text = "1.1 ตู้ควบคุมต้องเป็นแบบติดผนัง\n1.2 สายไฟต้องได้มาตรฐาน มอก.";
 });
 afterEach(() => {
@@ -109,5 +119,20 @@ describe("choosing a PDF and extracting it", () => {
     await finished();
     for (const status of screen.getAllByLabelText("Compliance status"))
       expect(status).toHaveValue("open");
+  });
+
+  it("a second file stops the reading of the first one", async () => {
+    let goOn = () => {};
+    pdf.hold = new Promise((r) => (goOn = r));
+    const user = userEvent.setup();
+    render(<App />);
+    await load(user, "first.pdf");
+    await user.click(extractButton()); // still reading …
+    await user.click(screen.getByRole("button", { name: "Remove this file" }));
+    await load(user, "second.pdf"); // … when the next file arrives
+    goOn();
+    await finished();
+    expect(screen.getByText("second.pdf")).toBeInTheDocument();
+    expect(screen.queryAllByLabelText("Remarks")).toHaveLength(0);
   });
 });

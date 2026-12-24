@@ -1163,6 +1163,10 @@ function App() {
           // The rows stay: only Extract replaces them. The PDF is not saved with the
           // matrix, so after a refresh it has to be chosen again (for Snip), and that
           // used to delete every row without a question and without an Undo.
+          // A run that still reads the old file stops, and says no more (see the
+          // catch in doExtract): its rows would stand under the new file name.
+          abortRef.current?.abort();
+          abortRef.current = null;
           setPdfFile(file);
           setError(null);
           setWarning(null);
@@ -1758,6 +1762,7 @@ function App() {
               setLoadPct(null);
             }, 400);
           } catch (e) {
+            if (abortRef.current !== ctrl) return; // the file was removed or changed
             const have = pages.filter((t) => t !== undefined).length;
             const kept = have
               ? ` ${have} ${have === 1 ? "page is" : "pages are"} read and kept. Press Extract to go on from there.`
@@ -1770,7 +1775,7 @@ function App() {
             setLoading(false);
             setLoadPct(null);
           } finally {
-            abortRef.current = null;
+            if (abortRef.current === ctrl) abortRef.current = null;
           }
         };
 
@@ -2573,6 +2578,10 @@ function App() {
                           aria-label="Remove this file"
                           title="Remove this file. The rows stay."
                           onClick={() => {
+                            abortRef.current?.abort();
+                            abortRef.current = null;
+                            setLoading(false);
+                            setLoadPct(null);
                             setPdfFile(null);
                             setPdfType(null);
                             setError(null);
