@@ -120,6 +120,27 @@ export function writeLocal(
   }
 }
 
+const TAB_KEY = "nyarlathotep:tab";
+
+/**
+ * Two tabs share one autosave, and each used to write over the other. The tab
+ * that was opened last owns it; `onLost` runs in the others, which then stop
+ * saving and say so. Returns the clean-up.
+ */
+export function claimAutosave(onLost: () => void): () => void {
+  const me = crypto.randomUUID();
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === TAB_KEY && e.newValue && e.newValue !== me) onLost();
+  };
+  window.addEventListener("storage", onStorage); // fires in the OTHER tabs only
+  try {
+    localStorage.setItem(TAB_KEY, me);
+  } catch {
+    /* storage disabled → nothing to share */
+  }
+  return () => window.removeEventListener("storage", onStorage);
+}
+
 export function clearLocal(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);

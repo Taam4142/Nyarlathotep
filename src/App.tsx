@@ -87,6 +87,7 @@ import {
   readLocal,
   writeLocal,
   clearLocal,
+  claimAutosave,
   matrixToJson,
   matrixFromJson,
 } from "./lib/storage";
@@ -1036,14 +1037,19 @@ function App() {
           }
         };
 
+        // True once the app was opened in another tab, which now owns the autosave.
+        const [otherTab, setOtherTab] = useState(false);
+        useEffect(() => claimAutosave(() => setOtherTab(true)), []);
+
         // Autosave the working matrix to this browser (debounced). F1 persistence.
         useEffect(() => {
+          if (otherTab) return;
           const t = setTimeout(
             () => writeLocal({ project, verifiedBy, rows, lib, showTr, showCat }),
             400,
           );
           return () => clearTimeout(t);
-        }, [project, verifiedBy, rows, lib, showTr, showCat]);
+        }, [project, verifiedBy, rows, lib, showTr, showCat, otherTab]);
 
         // Keyboard undo/redo. Skipped while a text field is focused so the
         // field's own native undo keeps working during typing.
@@ -3336,6 +3342,22 @@ function App() {
                 )}
 
                 {/* alerts */}
+                {otherTab && (
+                  <div className="alert alert-warn" role="alert">
+                    <span className="alert-icon">⚠</span>
+                    <div className="alert-body">
+                      The app is open in another tab. This tab does not save any
+                      more. Use “Save .json” to keep its rows.
+                    </div>
+                    <button
+                      className="alert-action"
+                      onClick={() => window.location.reload()}
+                      title="Load the saved matrix here. The other tab then stops saving."
+                    >
+                      Work here
+                    </button>
+                  </div>
+                )}
                 {error && (
                   <div className="alert alert-err" role="alert">
                     <span className="alert-icon">⚠</span>

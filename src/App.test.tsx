@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import App from "./App";
 import { MEDIA_COMPACT, MEDIA_COARSE_POINTER } from "./lib/breakpoints";
+import { STORAGE_KEY } from "./lib/storage";
 
 // Minimal smoke coverage for App.tsx — the one large, untested UI surface
 // (everything in src/lib/* has its own pure-function unit tests already).
@@ -357,5 +358,21 @@ describe("App smoke tests", () => {
     await user.click(screen.getByRole("button", { name: "Not Comply" }));
     await user.click(screen.getByRole("button", { name: "Insert row below" }));
     expect(screen.getAllByLabelText("Requirement text, verbatim")).toHaveLength(2);
+  });
+
+  it("stops saving, and says so, when another tab opens the app", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addRow(user);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: "nyarlathotep:tab", newValue: "the other tab" }),
+      );
+    });
+    expect(screen.getByText(/open in another tab/)).toBeInTheDocument();
+    localStorage.setItem(STORAGE_KEY, "saved by the other tab");
+    await user.type(screen.getByLabelText("Remarks"), "x");
+    await new Promise((r) => setTimeout(r, 600)); // longer than the autosave delay
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("saved by the other tab");
   });
 });
