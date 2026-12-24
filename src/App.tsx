@@ -1219,6 +1219,26 @@ function App() {
           [handleFile],
         );
 
+        // A PDF dropped anywhere on the page is loaded. Beside the small box the
+        // browser used to open it, and left the app.
+        useEffect(() => {
+          const onDragOver = (e) => {
+            if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+          };
+          const onDropAnywhere = (e) => {
+            const file = e.dataTransfer?.files[0];
+            if (!file || e.defaultPrevented) return; // the box has handled it
+            e.preventDefault();
+            handleFile(file);
+          };
+          window.addEventListener("dragover", onDragOver);
+          window.addEventListener("drop", onDropAnywhere);
+          return () => {
+            window.removeEventListener("dragover", onDragOver);
+            window.removeEventListener("drop", onDropAnywhere);
+          };
+        }, [handleFile]);
+
         const doExtract = async ({ forceOcr = false } = {}) => {
           if (!pdfFile) return;
           if (

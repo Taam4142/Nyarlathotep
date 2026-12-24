@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import App from "./App";
@@ -134,5 +134,13 @@ describe("choosing a PDF and extracting it", () => {
     await finished();
     expect(screen.getByText("second.pdf")).toBeInTheDocument();
     expect(screen.queryAllByLabelText("Remarks")).toHaveLength(0);
+  });
+
+  it("takes a PDF that is dropped beside the box", async () => {
+    render(<App />);
+    const files = [new File(["x"], "dropped.pdf", { type: "application/pdf" })];
+    // fireEvent returns false when the page has taken the file from the browser.
+    expect(fireEvent.drop(screen.getByRole("main"), { dataTransfer: { files, types: ["Files"] } })).toBe(false);
+    expect(await screen.findByText("dropped.pdf")).toBeInTheDocument();
   });
 });
