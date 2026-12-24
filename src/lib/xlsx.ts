@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import type { Row } from "./types";
 import { STATUS_LABELS, STAT_COLORS } from "./constants";
 import { isAutoRef } from "./rows";
+import { localDate } from "./dates";
 
 // F2: export the compliance matrix with ExcelJS so we can set a Thai-capable
 // font per cell. The free SheetJS build can't write cell styles, which is why
@@ -11,7 +12,6 @@ import { isAutoRef } from "./rows";
 // installed — but this removes the manual step for the common case.)
 
 const THAI_FONT = "TH Sarabun New";
-const today = () => new Date().toISOString().slice(0, 10);
 
 function argb(hex: string): string {
   return "FF" + hex.replace("#", "").toUpperCase();
@@ -33,7 +33,7 @@ export interface ExportOpts {
 
 export function matrixFilename(project: string): string {
   const name = (project || "TOR").replace(/[^\w.\-ก-๙]+/g, "_");
-  return `${name}_Compliance_Matrix_${today()}.xlsx`;
+  return `${name}_Compliance_Matrix_${localDate()}.xlsx`;
 }
 
 /**
@@ -62,7 +62,7 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   const showPage = rows.some((r) => typeof r.page === "number");
   const showSource = rows.some((r) => !!r.source);
   const verifiedBy = opts.verifiedBy?.trim() || "";
-  const date = opts.date || today();
+  const date = opts.date || localDate();
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "Nyarlathotep";
@@ -99,7 +99,7 @@ export function matrixToWorkbook(opts: ExportOpts): ExcelJS.Workbook {
   const title = ws.addRow([project || "TOR Compliance Matrix"]);
   title.getCell(1).font = { name: THAI_FONT, size: 16, bold: true };
   ws.mergeCells(title.number, 1, title.number, ncol);
-  const sub = ws.addRow([`Compliance Matrix — generated ${today()}`]);
+  const sub = ws.addRow([`Compliance Matrix — generated ${localDate()}`]);
   sub.getCell(1).font = { name: THAI_FONT, size: 11, color: { argb: "FF8A8A8A" } };
   ws.mergeCells(sub.number, 1, sub.number, ncol);
   ws.addRow([]); // spacer

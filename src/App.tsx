@@ -80,6 +80,7 @@ import {
   joinRows,
 } from "./lib/rows";
 import { assessTextQuality } from "./lib/textquality";
+import { localDate } from "./lib/dates";
 import { matchesQuery, findDuplicateIds } from "./lib/review";
 import { displayRectToSource, normalizeDrag, cropToJpeg } from "./lib/snip";
 import {
@@ -1159,7 +1160,7 @@ function App() {
           const a = document.createElement("a");
           a.href = url;
           const name = (project || "matrix").replace(/[^\w.\-ก-๙]+/g, "_");
-          a.download = `${name}-${new Date().toISOString().slice(0, 10)}.json`;
+          a.download = `${name}-${localDate()}.json`;
           a.click();
           URL.revokeObjectURL(url);
         };
