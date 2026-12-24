@@ -1324,6 +1324,7 @@ function App() {
             )
           )
             return;
+          setDrawerOpen(false); // on a phone it covers the progress and the rows
           setLoading(true);
           setError(null);
           setWarning(null);
