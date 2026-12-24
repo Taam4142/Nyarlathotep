@@ -1258,6 +1258,12 @@ function App() {
           setSelectedRow(null);
           setSelectedIds(new Set());
           setQuery("");
+          setFilter("all");
+          // Messages about the old matrix, like "Restored your last session".
+          setError(null);
+          setWarning(null);
+          setInfo(null);
+          setOcrFallback(null);
           clearLocal();
         };
 
@@ -3699,6 +3705,23 @@ function App() {
                         <br />
                         or click <strong>+ Row</strong> to enter manually.
                       </div>
+                    </div>
+                  ) : rows.length > 0 && filtered.length === 0 && !loading ? (
+                    <div className="empty" role="status">
+                      <div className="empty-title">
+                        {query.trim()
+                          ? `No row contains “${query.trim()}”`
+                          : `No row is “${STATUS_LABELS[filter]}”`}
+                      </div>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setFilter("all");
+                          setQuery("");
+                        }}
+                      >
+                        Show all {nRows(rows.length)}
+                      </button>
                     </div>
                   ) : (
                     <DndContext

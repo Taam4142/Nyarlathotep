@@ -450,4 +450,14 @@ describe("App smoke tests", () => {
     expect(opened).toBe(2);
     expect(screen.getByRole("button", { name: /^Comply — Standard/ })).toBeInTheDocument();
   });
+
+  it("says that nothing was found, and shows all rows again", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addRow(user);
+    await user.type(screen.getByLabelText("Search rows"), "zzz");
+    expect(screen.getByText("No row contains “zzz”")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show all 1 row" }));
+    expect(screen.getByLabelText("Remarks")).toBeInTheDocument();
+  });
 });
