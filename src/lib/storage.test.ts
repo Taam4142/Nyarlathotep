@@ -85,6 +85,29 @@ describe("localStorage autosave", () => {
     expect(back?.showCat).toBe(false);
   });
 
+  it("says what it could save when the storage is full", () => {
+    const save = () =>
+      writeLocal({
+        project: "P",
+        rows: [mkRow({ requirement: "hi", image: "data:" + "x".repeat(5000) })],
+        lib: [],
+        showTr: false,
+        showCat: true,
+      });
+    const setItem = localStorage.setItem;
+    const limit = (max: number) =>
+      (localStorage.setItem = (k, v) => {
+        if (v.length > max) throw new DOMException("full", "QuotaExceededError");
+        setItem(k, v);
+      });
+    expect(save()).toBe("all");
+    limit(3000);
+    expect(save()).toBe("no-figures");
+    expect(readLocal()?.rows?.[0]).toMatchObject({ requirement: "hi", image: undefined });
+    limit(0);
+    expect(save()).toBe("nothing");
+  });
+
   it("returns null when nothing is stored, and clearLocal wipes it", () => {
     expect(readLocal()).toBeNull();
     writeLocal({ project: "P", rows: [mkRow({})], lib: [], showTr: false, showCat: true });

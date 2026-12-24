@@ -92,9 +92,12 @@ export function readLocal(): Partial<Snapshot> | null {
   }
 }
 
+/** What the browser has saved: everything, everything but the figures, or nothing. */
+export type Saved = "all" | "no-figures" | "nothing";
+
 export function writeLocal(
   s: Omit<Snapshot, "version" | "savedAt" | "verifiedBy"> & { verifiedBy?: string },
-): void {
+): Saved {
   const snap: Snapshot = {
     version: SCHEMA_VERSION,
     savedAt: new Date().toISOString(),
@@ -103,11 +106,12 @@ export function writeLocal(
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(snap));
-    return;
+    return "all";
   } catch {
     // Most likely the quota — snipped figures (base64) are large. Retry
     // WITHOUT the images so text/edits still persist (figures live on in the
-    // session, in Save .json, and in the export).
+    // session, in Save .json, and in the export). The caller says so: after a
+    // refresh they are gone.
   }
   try {
     const lite: Snapshot = {
@@ -115,8 +119,9 @@ export function writeLocal(
       rows: snap.rows.map((r) => (r.image ? { ...r, image: undefined } : r)),
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
+    return "no-figures";
   } catch {
-    /* storage disabled → skip silently */
+    return "nothing"; // storage disabled, or full
   }
 }
 

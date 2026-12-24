@@ -1061,13 +1061,27 @@ function App() {
         useEffect(() => claimAutosave(() => setOtherTab(true)), []);
 
         // Autosave the working matrix to this browser (debounced). F1 persistence.
+        const savedRef = useRef("all");
         useEffect(() => {
           if (otherTab) return;
-          const t = setTimeout(
-            () => writeLocal({ project, verifiedBy, rows, lib, showTr, showCat }),
-            400,
-          );
-          return () => clearTimeout(t);
+          const save = () => {
+            const saved = writeLocal({ project, verifiedBy, rows, lib, showTr, showCat });
+            // Once, when it changes, and not again with every key.
+            if (saved !== savedRef.current && saved !== "all")
+              setWarning(
+                saved === "no-figures"
+                  ? "The figures are too big for the storage of this browser: after a refresh they are gone. Use “Save .json” to keep them."
+                  : "This browser does not save your work. Use “Save .json” to keep it.",
+              );
+            savedRef.current = saved;
+          };
+          const t = setTimeout(save, 400);
+          // Closing the tab within these 400 ms must not lose the last words.
+          window.addEventListener("pagehide", save);
+          return () => {
+            clearTimeout(t);
+            window.removeEventListener("pagehide", save);
+          };
         }, [project, verifiedBy, rows, lib, showTr, showCat, otherTab]);
 
         // Keyboard undo/redo. Skipped while a text field is focused so the

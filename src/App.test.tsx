@@ -412,4 +412,13 @@ describe("App smoke tests", () => {
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(texts()).toEqual(["not less than 90 days"]);
   });
+
+  it("saves the last words when the tab is closed at once", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addRow(user);
+    await user.type(screen.getByLabelText("Remarks"), "last words");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem(STORAGE_KEY)).toContain("last words");
+  });
 });
