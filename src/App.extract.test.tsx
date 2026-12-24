@@ -143,4 +143,21 @@ describe("choosing a PDF and extracting it", () => {
     expect(fireEvent.drop(screen.getByRole("main"), { dataTransfer: { files, types: ["Files"] } })).toBe(false);
     expect(await screen.findByText("dropped.pdf")).toBeInTheDocument();
   });
+
+  it("adds a second TOR below the first one, without a question", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<App />);
+    await load(user, "first.pdf");
+    await user.click(extractButton());
+    await finished();
+    await user.click(screen.getByRole("button", { name: "Remove this file" }));
+    pdf.text = "9.1 เครื่องสูบน้ำต้องเป็นแบบหอยโข่ง";
+    await load(user, "second.pdf");
+    await user.click(screen.getByRole("button", { name: /Add to the 2 rows/ }));
+    await finished();
+    expect(remarks()).toHaveLength(3);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole("columnheader", { name: "Source" })).toBeInTheDocument();
+  });
 });

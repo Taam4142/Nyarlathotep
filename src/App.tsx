@@ -1258,9 +1258,12 @@ function App() {
           };
         }, [handleFile]);
 
-        const doExtract = async ({ forceOcr = false } = {}) => {
+        // `add`: put the rows of this file below the ones that are there, so that
+        // several TORs can share a matrix (the Source column tells them apart).
+        const doExtract = async ({ forceOcr = false, add = false } = {}) => {
           if (!pdfFile) return;
           if (
+            !add &&
             rows.length &&
             rows !== extractedRows.current &&
             !window.confirm(
@@ -1307,8 +1310,10 @@ function App() {
             if (before.length)
               setHist((h) => recordHistory(h, { rows: before, project, verifiedBy }));
             lastEditKey.current = null;
-            extractedRows.current = mapped;
-            setRows(mapped);
+            const next = add ? [...before, ...mapped] : mapped;
+            // Added rows stand beside someone's work, so the next Extract must ask.
+            extractedRows.current = add ? null : next;
+            setRows(next);
             setSelectedRow(null);
             setFilter("all");
             setQuery("");
@@ -2696,6 +2701,16 @@ function App() {
                       >
                         {loading ? "Processing…" : "⚡ Extract Requirements"}
                       </button>
+                      {rows.length > 0 && !loading && (
+                        <button
+                          className="btn btn-ghost btn-sm extract-btn"
+                          onClick={() => doExtract({ add: true })}
+                          disabled={!pdfType}
+                          title="For a second TOR: its rows go below the ones you have"
+                        >
+                          ＋ Add to the {nRows(rows.length)} you have
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
