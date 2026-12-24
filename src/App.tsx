@@ -271,6 +271,16 @@ function HelpModal({ open, onClose }) {
             </div>
             <div className="help-eng">
               <div className="help-eng-name">
+                ◈ OpenThai 2.1
+                <span className="help-tag help-tag-paid">Paid per page</span>
+              </div>
+              <div className="help-eng-desc">
+                Thai OCR by iApp for scans, about 0.049 IC for each page. A digital
+                PDF stays free: its own text is read.
+              </div>
+            </div>
+            <div className="help-eng">
+              <div className="help-eng-name">
                 🆓 Browser OCR
                 <span className="help-tag help-tag-free">Free · Offline</span>
               </div>
@@ -328,7 +338,7 @@ function HelpModal({ open, onClose }) {
             <li>
               <strong>Add · insert · reorder · delete</strong> — “+ Row” adds at
               the end; the “+” on a row inserts one below it; drag the grip in the
-              number column to reorder; the trash icon deletes.
+              number column to reorder; the × deletes.
             </li>
             <li>
               <strong>Comply Library</strong> (left) — click a saved item to fill a
@@ -3102,7 +3112,7 @@ function App() {
                         <strong style={{ color: "var(--amber)" }}>
                           ANTHROPIC_API_KEY
                         </strong>{" "}
-                        in Vercel env vars and API credits at{" "}
+                        in Cloudflare Pages env vars and API credits at{" "}
                         <strong style={{ color: "var(--amber)" }}>
                           console.anthropic.com
                         </strong>
