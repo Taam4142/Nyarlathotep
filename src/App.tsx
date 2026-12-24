@@ -589,13 +589,20 @@ function SortableRow({
       style={style}
       role="row"
       className={`${selectedRow === row.id ? "sel-row" : ""}${selected ? " bulk-row" : ""}`}
-      onClick={() => setSelectedRow(selectedRow === row.id ? null : row.id)}
+      // A click into a field selects its row (onFocus). A click beside the fields
+      // selects it too, and a second one takes the selection back.
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("input, textarea, select, button, img")) return;
+        setSelectedRow(selectedRow === row.id ? null : row.id);
+      }}
+      onFocus={(e) => {
+        if ((e.target as HTMLElement).matches("textarea, select, .ref-in")) setSelectedRow(row.id);
+      }}
     >
       <td
         className="c-sel"
         role="cell"
         data-label="Select"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="td-p sel-cell">
           <input
@@ -611,7 +618,6 @@ function SortableRow({
         className="c-no"
         role="cell"
         data-label="#"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="td-p no-txt">
           {dragEnabled && (
@@ -635,7 +641,6 @@ function SortableRow({
         className="c-ref"
         role="cell"
         data-label="Ref."
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="td-p">
           <input
@@ -668,7 +673,6 @@ function SortableRow({
         className="c-req"
         role="cell"
         data-label="Requirement"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="td-p">
           <textarea
@@ -721,7 +725,6 @@ function SortableRow({
         className="c-tr"
         role="cell"
         data-label="Translation"
-        onClick={(e) => e.stopPropagation()}
       >
           <div className="td-p">
             <textarea
@@ -740,7 +743,6 @@ function SortableRow({
         className="c-cat"
         role="cell"
         data-label="Category"
-        onClick={(e) => e.stopPropagation()}
       >
           <div className="td-p">
             <select
@@ -762,7 +764,6 @@ function SortableRow({
         className="c-sts"
         role="cell"
         data-label="Status"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="td-p">
           <select
@@ -783,7 +784,6 @@ function SortableRow({
         className="c-rem"
         role="cell"
         data-label="Remarks"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="td-p">
           <textarea
@@ -800,7 +800,6 @@ function SortableRow({
         className="c-del"
         role="cell"
         data-label="Actions"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="td-p row-actions">
           <button
@@ -868,6 +867,9 @@ function App() {
         );
         const showSource = distinctSources.size > 1;
         const [selectedRow, setSelectedRow] = useState(null);
+        // A row that the filter or the search hides must not stay selected: the
+        // library would fill it unseen.
+        useEffect(() => setSelectedRow(null), [filter, query]);
         const [dragging, setDragging] = useState(false);
         const [showHelp, setShowHelp] = useState(false);
         const [showSnip, setShowSnip] = useState(false);
@@ -957,6 +959,7 @@ function App() {
         const del = (id) => {
           commit();
           setRows((r) => r.filter((row) => row.id !== id));
+          setSelectedRow((s) => (s === id ? null : s));
         };
         const addRow = () => {
           commit();
@@ -3115,7 +3118,7 @@ function App() {
                   <div className="sb-label">Comply Library</div>
                   <div className="sb-hint">
                     {selectedRow !== null
-                      ? "Row selected — click item to apply to that row only."
+                      ? `Row ${rows.findIndex((r) => r.id === selectedRow) + 1} is selected. Click an item to fill its remarks.`
                       : "Click an item: it fills the empty remarks of its status. Or select a row first."}
                   </div>
                 </div>
@@ -3539,14 +3542,13 @@ function App() {
                   </button>
                   {selectedRow !== null && (
                     <span className="bottom-hint">
-                      Row selected — click a library item to apply its text to
-                      Remarks, or click row again to deselect.
+                      Click an item of the library to fill the remarks of the
+                      selected row.
                     </span>
                   )}
                   {selectedRow === null && rows.length > 0 && (
                     <span className="bottom-hint">
-                      Click any row to select it for targeted library
-                      application.
+                      Click a row, then an item of the library.
                     </span>
                   )}
                 </div>

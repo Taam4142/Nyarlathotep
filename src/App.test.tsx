@@ -323,4 +323,20 @@ describe("App smoke tests", () => {
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(second).toHaveValue("");
   });
+
+  it("clicking into any field selects its row for the library", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await addRow(user);
+    await addRow(user);
+    const [first, second] = screen.getAllByLabelText("Remarks");
+    await user.click(second);
+    expect(screen.getByText(/Row 2 is selected/)).toBeInTheDocument();
+    await user.click(screen.getByText("Comply — Standard"));
+    expect(first).toHaveValue("");
+    expect(second).not.toHaveValue("");
+    // A filter that hides the row takes the selection away too.
+    await user.click(screen.getByRole("button", { name: "Partial" }));
+    expect(screen.queryByText(/Row 2 is selected/)).not.toBeInTheDocument();
+  });
 });
