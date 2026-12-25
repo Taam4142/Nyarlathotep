@@ -20,7 +20,7 @@ export const DEFAULT_CLAUDE_MODEL = CLAUDE_MODELS[0].id;
 
 /** Gemini models, called directly from the browser. */
 export const GEMINI_MODELS: ModelOption[] = [
-  { id: "gemini-3.6-flash", label: "Flash — Fast", short: "Flash" },
+  { id: "gemini-3.8-flash", label: "Flash — Fast", short: "Flash" },
   { id: "gemini-3.1-pro-preview", label: "Pro — Max Accuracy", short: "Pro" },
 ];
 export const DEFAULT_GEMINI_MODEL = GEMINI_MODELS[0].id;

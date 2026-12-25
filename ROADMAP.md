@@ -530,7 +530,7 @@ Small, self-contained, mostly bug/security hardening. None changes the UX shape.
 | Item | Trigger to pick it up |
 | ---- | --------------------- |
 | A2 — Vite/TS migration | First-paint load time becomes a complaint, or more than one person starts editing the file regularly. |
-| ~~A1 — model-ID refresh~~ | ✅ **Done (Phase 2, 2026-08-01)** — centralized in `src/lib/models.ts`, refreshed to `claude-sonnet-5` / `claude-opus-5` / `gemini-3.6-flash` / `gemini-3.1-pro`. |
+| ~~A1 — model-ID refresh~~ | ✅ **Done (Phase 2, 2026-08-01)** — centralized in `src/lib/models.ts`, refreshed to `claude-sonnet-5` / `claude-opus-5` / `gemini-3.6-flash` / `gemini-3.1-pro`. Since 2026-12-25 Flash is `gemini-3.8-flash`. |
 | ~~F2 — ExcelJS~~ | ✅ **Done (2026-08-03)** — `src/lib/xlsx.ts`; Thai font set per cell, no manual step; retired the `xlsx` advisory. |
 | Google Doc AI polish | A batch of heavily degraded scans that Tesseract/Claude/Gemini vision can't read. |
 

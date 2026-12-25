@@ -30,6 +30,7 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
   one TOR.
 - **The Excel file prints on A4 landscape**, one page wide, with headings on every page.
 - **The setup notes are closed behind "Setup"**, so the library has more space.
+- **Gemini "Flash" is now `gemini-3.8-flash`** (was `gemini-3.6-flash`), at the same price.
 
 ### Fixed
 - **Requirements no longer disappear.** Short lines such as IP65, RS-485 or Cat 6, and sentences
