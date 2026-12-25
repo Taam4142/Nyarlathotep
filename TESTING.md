@@ -637,8 +637,13 @@ In the built-in browser of the desktop app with `TOR-Sample-Digital.pdf`, and in
 The main steps also passed on the Cloudflare preview of the branch (`fixes.nyarlathotep-a6o.pages.dev`),
 with the same security headers as the live page and without one call to `/api/*`.
 
-Still open: the scanned sample with Typhoon (it uses the key, so the engineer decides), Gemini Pro with a
-real key, and a real phone.
+**Scanned sample with Typhoon** (2026-12-25, on the same preview, with the engineer's permission):
+`TOR-Sample-Scanned.pdf`, one page, one request, 9 rows in about 3 seconds, all refs right. Compared with the
+text that `make-scanned.mjs` draws, every letter and number is the same. Only the long dash in the two title
+lines came back as a short one (`—` → `-`). It is a clean picture, not a real scan, so this shows that the way
+works, not how well Typhoon reads a bad scan (§3d does).
+
+Still open: Gemini Flash 3.8 and Gemini Pro with a real key, and a real phone.
 
 ---
 
