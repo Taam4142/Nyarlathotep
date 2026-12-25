@@ -43,7 +43,7 @@ the relevant manual pass in [`TESTING.md`](TESTING.md) §3.
 
 ```
 src/
-  App.tsx            ~3,800 lines. ALL UI. The one risky, under-tested surface.
+  App.tsx            ~3,900 lines. ALL UI. The one risky, under-tested surface.
   styles.css         All CSS, including the token definitions (see DESIGN_TOKENS.md).
   lib/*.ts           Pure logic, one concern per file, each with a .test.ts beside it.
 functions/api/       Cloudflare Pages Functions — claude · typhoon · vision · _guard.
@@ -79,8 +79,9 @@ tools/fixtures/      Synthetic test PDFs. Own package.json ON PURPOSE — never 
   the reason a decision was made; match that density. Non-obvious fixes cite their evidence.
 - **Five statuses:** `open` ("Not checked", where every new row starts), `comply`, `partial`,
   `notcomply`, `na`. A row that is `open` gets no name and no date in the Excel export.
-- **`App.tsx` is not type-checked**, although `strict` is on: the comment in its second line begins
-  with `@ts-nocheck`, and TypeScript obeys it (RISK_REVIEW R17). The 31 tests in `App.test.tsx` and
+- **`App.tsx` is type-checked with full `strict`**, like every other file. Never begin a comment above
+  its imports with `@ts-nocheck`, whatever follows it: TypeScript obeys, and that kept the check off
+  until 2026-12-24 while `typecheck` was green (RISK_REVIEW R17). The 31 tests in `App.test.tsx` and
   `App.extract.test.tsx` are the main protection for UI *behaviour*; `App.a11y.test.tsx` covers
   semantics only. Neither is full coverage: manual verification still matters.
 - **Never edit `STAT_COLORS`** — shared with the Excel export (`xlsx.ts`).
