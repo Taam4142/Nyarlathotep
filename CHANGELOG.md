@@ -33,6 +33,8 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 - **Gemini "Flash" is now `gemini-3.8-flash`** (was `gemini-3.6-flash`), at the same price.
 
 ### Fixed
+- **The rate limit of the server can no longer stop the app.** When its free storage was used up for the
+  day, every request would have failed.
 - **Requirements no longer disappear.** Short lines such as IP65, RS-485 or Cat 6, and sentences
   about signing or about the committee, were taken for page numbers and signatures. Every engine
   now says how many lines it left out.

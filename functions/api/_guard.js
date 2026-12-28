@@ -98,6 +98,17 @@ function secretOk(request, env) {
 async function rateLimited(request, env) {
   const kv = env.RATE_LIMIT;
   if (!kv) return 0;
+  // KV fails once its free 1,000 writes a day are used up, or with two writes to
+  // one key in a second. Go on without the limit then: a day without OCR is worse.
+  try {
+    return await countRequest(request, kv);
+  } catch (e) {
+    console.warn("RATE_LIMIT storage failed, no limit for this request:", e.message);
+    return 0;
+  }
+}
+
+async function countRequest(request, kv) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const key = `rl:${ip}`;
   const now = Math.floor(Date.now() / 1000);

@@ -105,7 +105,7 @@ The guard allows **60 requests per minute per IP** (keyed on Cloudflare's `CF-Co
 [`functions/api/_guard.js`](functions/api/_guard.js) if you want to tune them.)
 
 ### Steps
-1. **Create the namespace:** Cloudflare dashboard → **Storage & Databases → KV → Create a namespace**
+1. **Create the namespace:** Cloudflare dashboard → **Storage & Databases → KV → Create instance** *(before: Create a namespace)*
    *(older UI: Workers → KV)*. Name it e.g. `nyarlathotep-ratelimit`.
 2. **Bind it to the Pages project:** **Workers & Pages → your Pages project → Settings → Bindings**
    *(older UI: "Functions → KV namespace bindings")* → **Add → KV namespace**.
@@ -113,7 +113,12 @@ The guard allows **60 requests per minute per IP** (keyed on Cloudflare's `CF-Co
    - **KV namespace:** the one you just created
 3. Add the binding to **Production** (and **Preview** if desired). **Save.**
 
-That's it — the guard detects `env.RATE_LIMIT` and starts limiting. No code change needed.
+4. **Redeploy** (part 6). The guard detects `env.RATE_LIMIT` and starts limiting. No code change needed.
+
+> **What it can't do.** Every request that is let through writes once to KV, and the free plan allows **1,000
+> writes a day** (reset at 00:00 UTC, 07:00 in Bangkok). After that the guard lets requests through without a
+> limit, so that the app goes on working. The limit is also per IP: many computers together can still spend.
+> The real ceiling is a spending limit in the account of each paid service. Set one there too.
 
 ---
 
