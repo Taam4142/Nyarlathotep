@@ -27,7 +27,7 @@ prompt, and [`TESTING.md`](TESTING.md) §3b for how it is verified.
 ```bash
 npm run dev         # Vite dev server. NOTE: /api/* proxies do NOT exist here.
 npm run typecheck   # tsc --noEmit
-npm run test        # vitest run — 407 tests
+npm run test        # vitest run — 410 tests
 npm run build       # vite build → dist/
 ```
 

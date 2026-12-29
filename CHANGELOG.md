@@ -5,6 +5,9 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 
 ## [Unreleased]
 
+### Fixed
+- **The rate limit of the server stops fast bursts too.** Its storage was too slow to count them.
+
 ## [0.8.0] — 2026-12-30
 
 ### Added

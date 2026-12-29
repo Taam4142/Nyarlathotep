@@ -11,7 +11,7 @@
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm run test        # vitest run  — 407 tests
+npm run test        # vitest run  — 410 tests
 npm run build       # vite build → dist/
 ```
 
@@ -19,7 +19,7 @@ npm run build       # vite build → dist/
 
 | Layer | Covered by | Notes |
 | --- | --- | --- |
-| `src/lib/*` — pure logic | 372 unit tests, 26 files | The well-tested core: pdf, tables, clauseref, furniture, extract, ocr, net, textquality, rows, history, review, storage, dates, xlsx and the rest. `clauseref.test.ts` has 63 line starts, many from public TORs: which number is a clause, and which a quantity. `ocr.test.ts` checks that a failed run goes on with the page that failed. |
+| `src/lib/*` — pure logic | 375 unit tests, 26 files | The well-tested core: pdf, tables, clauseref, furniture, extract, ocr, net, textquality, rows, history, review, storage, dates, xlsx and the rest. `clauseref.test.ts` has 63 line starts, many from public TORs: which number is a clause, and which a quantity. `ocr.test.ts` checks that a failed run goes on with the page that failed. |
 | `src/App.tsx` — the UI | 35 tests, 3 files | Testing Library + jsdom. `App.test.tsx` (25): rows, library, filters, undo, menus, windows, a second tab. `App.extract.test.tsx` (8): choose a PDF and extract it; only pdf.js is replaced, everything after it is the real app. `App.a11y.test.tsx` (2): axe. It is *not* full coverage — most UI behaviour still needs the manual pass in §3. |
 | Everything else | — | Extraction against live APIs, OCR, PDF rendering, Excel output fidelity: **manual**. |
 

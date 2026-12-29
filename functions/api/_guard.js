@@ -6,7 +6,8 @@
 //   • Origin allow-list   — set ALLOWED_ORIGINS (comma-separated). Until then,
 //                           CORS stays open ("*") as before.
 //   • Body-size cap        — always on (MAX_BODY_BYTES).
-//   • Per-IP rate limit    — bind a KV namespace as RATE_LIMIT. No-op if unbound.
+//   • Per-IP rate limit    — always on in memory; a KV namespace bound as
+//                           RATE_LIMIT also counts across servers.
 //   • Model allow-list     — per-proxy; env override via ALLOWED_MODELS.
 //   • Shared secret        — set PROXY_SECRET to require an x-proxy-token header.
 
@@ -93,23 +94,39 @@ function secretOk(request, env) {
   return request.headers.get("x-proxy-token") === env.PROXY_SECRET;
 }
 
-// Fixed-window per-IP limiter backed by KV. No-op when RATE_LIMIT is unbound.
-// Returns the seconds to wait, 0 = not limited.
+// Requests per IP, counted in the memory of this server. KV alone cannot stop a
+// burst: it takes one write a second for a key. Measured on the live page
+// 2026-12-30: 90 requests in 4 seconds, all let through, and KV had counted 4.
+const seen = new Map();
+
+function countHere(ip, now) {
+  if (seen.size > 5000) for (const [k, v] of seen) if (v.reset <= now) seen.delete(k);
+  let s = seen.get(ip);
+  if (!s || s.reset <= now) seen.set(ip, (s = { count: 0, reset: now + RATE_LIMIT_WINDOW }));
+  if (s.count >= RATE_LIMIT_MAX) return s.reset - now;
+  s.count++;
+  return 0;
+}
+
+// Fixed-window per-IP limiter: this server's memory first, then KV (if bound),
+// which other servers see too. Returns the seconds to wait, 0 = not limited.
 async function rateLimited(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const wait = countHere(ip, Math.floor(Date.now() / 1000));
+  if (wait) return wait;
   const kv = env.RATE_LIMIT;
   if (!kv) return 0;
   // KV fails once its free 1,000 writes a day are used up, or with two writes to
-  // one key in a second. Go on without the limit then: a day without OCR is worse.
+  // one key in a second. Go on with the count above then: a day without OCR is worse.
   try {
-    return await countRequest(request, kv);
+    return await countInKv(ip, kv);
   } catch (e) {
-    console.warn("RATE_LIMIT storage failed, no limit for this request:", e.message);
+    console.warn("RATE_LIMIT storage failed, only this server counts:", e.message);
     return 0;
   }
 }
 
-async function countRequest(request, kv) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+async function countInKv(ip, kv) {
   const key = `rl:${ip}`;
   const now = Math.floor(Date.now() / 1000);
   let count = 0;

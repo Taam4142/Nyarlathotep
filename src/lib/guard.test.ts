@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { guard } from "../../functions/api/_guard.js";
 
 const OWN = "https://fixes.nyarlathotep-a6o.pages.dev";
-const ask = (origin = OWN) =>
+const ask = (origin = OWN, ip = "1.2.3.4") =>
   new Request("https://x.test/api/typhoon", {
     method: "POST",
-    headers: { Origin: origin, "CF-Connecting-IP": "1.2.3.4" },
+    headers: { Origin: origin, "CF-Connecting-IP": ip },
     body: "{}",
   });
 
@@ -32,10 +32,34 @@ describe("the guard in front of the paid services", () => {
 
   it("answers 429 with the seconds to wait after 60 requests in a minute", async () => {
     const env = { RATE_LIMIT: fakeKv() };
-    for (let i = 0; i < 60; i++) expect((await guard(ask(), env)).error).toBeUndefined();
-    const { error } = await guard(ask(), env);
+    for (let i = 0; i < 60; i++) expect((await guard(ask(OWN, "2.2.2.2"), env)).error).toBeUndefined();
+    const { error } = await guard(ask(OWN, "2.2.2.2"), env);
     expect(error.status).toBe(429);
     expect(Number(error.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect((await guard(ask(OWN, "2.2.2.3"), env)).error).toBeUndefined();
+  });
+
+  it.each([
+    ["the storage is too slow to count", { RATE_LIMIT: { get: async () => null, put: async () => {} } }, "3.3.3.3"],
+    ["no storage is bound", {}, "3.3.3.4"],
+  ])("stops a fast burst although %s", async (_, env, ip) => {
+    const all: { error?: Response }[] = await Promise.all(
+      Array.from({ length: 90 }, () => guard(ask(OWN, ip), env)),
+    );
+    expect(all.filter((g) => !g.error)).toHaveLength(60);
+    expect(all.filter((g) => g.error?.status === 429)).toHaveLength(30);
+  });
+
+  it("lets the same computer in again after a minute", async () => {
+    vi.useFakeTimers();
+    try {
+      for (let i = 0; i < 61; i++) await guard(ask(OWN, "4.4.4.4"), {});
+      expect((await guard(ask(OWN, "4.4.4.4"), {})).error.status).toBe(429);
+      vi.advanceTimersByTime(61_000);
+      expect((await guard(ask(OWN, "4.4.4.4"), {})).error).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("goes on without the limit when the storage fails (free plan: 1,000 writes a day)", async () => {

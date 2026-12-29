@@ -18,13 +18,13 @@ proxy adds the key for them.
 
 All three proxies run every request through one shared guard,
 [`functions/api/_guard.js`](functions/api/_guard.js), which enforces four layers. **Each layer is dormant
-until you configure it**, so deploying the code changed nothing on its own — you turn the protection on with
+until you configure it**, except the ones marked *always on*, so deploying the code changed nothing on its own — you turn the protection on with
 the env vars and binding below.
 
 | Layer | Turned on by | Stops | Default when unset |
 | --- | --- | --- | --- |
 | Origin allow-list | `ALLOWED_ORIGINS` env var | Calls from other websites; casual browser abuse | **Open** (`*`) — legacy behavior |
-| **Per-IP rate limit** | a **KV namespace** bound as `RATE_LIMIT` | Scripted / `curl` spend (60 req/min per IP → 429) | **Off** (no limit) |
+| **Per-IP rate limit** | *always on* in the memory of each server; a **KV namespace** bound as `RATE_LIMIT` also counts across servers | Scripted / `curl` spend (60 req/min per IP → 429) | Memory only |
 | Body-size cap | *always on* | Oversized payloads (> 8 MB → 413) | n/a |
 | Model allow-list | *always on* (override via `ALLOWED_MODELS`) | Forcing an expensive off-list model (→ 400) | Built-in per-proxy list |
 
@@ -98,7 +98,9 @@ browser controls it — so checking it reliably answers "did this come from my a
 
 `ALLOWED_ORIGINS` stops other **websites**, but a determined attacker using `curl`/a script isn't a browser
 — they can send any `Origin` header they like, including your real one. The per-IP rate limit is what
-actually caps their spend. It's a **KV namespace binding** and is a **no-op until you create and bind it**.
+actually caps their spend. Each server counts in its own memory, always. A **KV namespace binding** adds a count
+that all servers share. KV alone is not enough: it takes one write a second for each key. Measured on
+2026-12-30: 90 requests in 4 seconds all got through, and KV had counted 4.
 
 The guard allows **60 requests per minute per IP** (keyed on Cloudflare's `CF-Connecting-IP`); over that →
 **`429 Rate limit exceeded`**. (Constants live at the top of
@@ -116,8 +118,8 @@ The guard allows **60 requests per minute per IP** (keyed on Cloudflare's `CF-Co
 4. **Redeploy** (part 6). The guard detects `env.RATE_LIMIT` and starts limiting. No code change needed.
 
 > **What it can't do.** Every request that is let through writes once to KV, and the free plan allows **1,000
-> writes a day** (reset at 00:00 UTC, 07:00 in Bangkok). After that the guard lets requests through without a
-> limit, so that the app goes on working. The limit is also per IP: many computers together can still spend.
+> writes a day** (reset at 00:00 UTC, 07:00 in Bangkok). After that only the count in memory is left, so
+> that the app goes on working. The limit is also per IP: many computers together can still spend.
 > The real ceiling is a spending limit in the account of each paid service. Set one there too.
 
 ---
@@ -207,7 +209,7 @@ curl -i -X POST https://nyarlathotep-a6o.pages.dev/api/claude \
 | `GOOGLE_VISION_API_KEY` | Secret var | for Vision feeder | Injected into `/api/vision` |
 | `IAPP_API_KEY` | Secret var | for OpenThai 2.1 | Sent as the `apikey` header from `/api/openthai`. The sidebar's **Test Connection** checks it **without billing** — it sends no page, and iApp answers both "missing file" and "bad key" unbilled. |
 | `ALLOWED_ORIGINS` | Plaintext var | **strongly recommended** | Origin allow-list; else open |
-| `RATE_LIMIT` | KV binding | **recommended** | 60 req/min per IP; else no limit |
+| `RATE_LIMIT` | KV binding | **recommended** | 60 req/min per IP across servers; else each server counts alone |
 | `PROXY_SECRET` | Secret var | optional | Require `x-proxy-token`; niche |
 | `ALLOWED_MODELS` | Plaintext var | optional | Override the built-in model list |
 
