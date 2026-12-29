@@ -646,7 +646,9 @@ works, not how well Typhoon reads a bad scan (§3d does).
 **The engineer's own check** (2026-12-30, on the same preview): they went through the eight changes that alter
 how the app works, all but the one for Gemini, and reported no problem. Google refused their Gemini key.
 
-Still open: Gemini Flash 3.8 and Gemini Pro with a real key, and a real phone (not mentioned in the check).
+They also looked at the page on a phone and found it fine.
+
+Still open: Gemini Flash 3.8 and Gemini Pro with a real key.
 
 ---
 

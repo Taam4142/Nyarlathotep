@@ -5,6 +5,8 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-30
+
 ### Added
 - **A new status, "Not checked".** Every new row starts there instead of as "Comply". The Excel
   export puts a name and a date only on rows that somebody checked, and says how many are still
