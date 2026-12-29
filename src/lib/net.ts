@@ -130,6 +130,9 @@ export function plainError(err: unknown, fallback = "Extraction failed."): strin
     return "This PDF is too big for this engine (limit: about 6 MB). Typhoon sends one page at a time, so it can read it. Or split the PDF.";
   if (/origin not allowed/i.test(m))
     return "The server does not accept this web address. Add it to ALLOWED_ORIGINS in Cloudflare Pages.";
+  // Google's words. Since 2026 it also refuses old Gemini keys without restrictions.
+  if (/api key not valid|api_key_invalid/i.test(m))
+    return "Google does not accept this API key. For Gemini, create a new one at aistudio.google.com → API Keys, and wait a minute before you use it. Older keys without restrictions no longer work.";
   if (/rate limit|quota|\b429\b/i.test(m))
     return `A limit of the service is reached (${m}). Wait a minute, then press Extract again.`;
   if (/(?:API|Vision) 5\d\d\b|internal server|overloaded|error occurred/i.test(m))

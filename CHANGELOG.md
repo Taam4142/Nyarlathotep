@@ -33,6 +33,8 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 - **Gemini "Flash" is now `gemini-3.8-flash`** (was `gemini-3.6-flash`), at the same price.
 
 ### Fixed
+- **A refused Gemini key says what to do:** create a new one, because Google no longer accepts older keys
+  without restrictions. Other mistakes are no longer called "Invalid API key".
 - **The rate limit of the server can no longer stop the app.** When its free storage was used up for the
   day, every request would have failed.
 - **Requirements no longer disappear.** Short lines such as IP65, RS-485 or Cat 6, and sentences

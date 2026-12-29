@@ -2147,14 +2147,6 @@ function App() {
                     "Quota exceeded. Your free tier is used up — enable billing at aistudio.google.com or try a different Google account.",
                   );
                 } else if (
-                  msg.includes("API_KEY_INVALID") ||
-                  msg.includes("invalid")
-                ) {
-                  setTestStatus("fail");
-                  setTestMsg(
-                    "Invalid API key. Re-copy it from aistudio.google.com → API Keys.",
-                  );
-                } else if (
                   msg.includes("not found") ||
                   msg.includes("not supported")
                 ) {
@@ -2164,7 +2156,7 @@ function App() {
                   );
                 } else {
                   setTestStatus("fail");
-                  setTestMsg(msg);
+                  setTestMsg(plainError({ message: msg }));
                 }
               } else {
                 const reply =
@@ -3087,7 +3079,7 @@ function App() {
                       <input
                         className="key-input"
                         type="password"
-                        placeholder="AIza... (from aistudio.google.com)"
+                        placeholder="Key from aistudio.google.com"
                         value={geminiKey}
                         onChange={(e) => {
                           setGeminiKey(e.target.value);

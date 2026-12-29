@@ -140,6 +140,7 @@ describe("plainError", () => {
     ["Claude API 413", /too big/],
     ["Request too large", /too big/],
     ["Origin not allowed", /ALLOWED_ORIGINS/],
+    ["API key not valid. Please pass a valid API key.", /create a new one at aistudio/],
     ["Rate limit exceeded: 20 per 1 minute", /Wait a minute/],
     ["Typhoon OCR API 503", /service has a problem/],
     ["An error occurred during model processing", /service has a problem/],

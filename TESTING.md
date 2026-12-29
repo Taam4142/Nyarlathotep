@@ -11,7 +11,7 @@
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm run test        # vitest run  — 404 tests
+npm run test        # vitest run  — 407 tests
 npm run build       # vite build → dist/
 ```
 
@@ -19,15 +19,15 @@ npm run build       # vite build → dist/
 
 | Layer | Covered by | Notes |
 | --- | --- | --- |
-| `src/lib/*` — pure logic | 371 unit tests, 26 files | The well-tested core: pdf, tables, clauseref, furniture, extract, ocr, net, textquality, rows, history, review, storage, dates, xlsx and the rest. `clauseref.test.ts` has 63 line starts, many from public TORs: which number is a clause, and which a quantity. `ocr.test.ts` checks that a failed run goes on with the page that failed. |
-| `src/App.tsx` — the UI | 33 tests, 3 files | Testing Library + jsdom. `App.test.tsx` (23): rows, library, filters, undo, menus, windows, a second tab. `App.extract.test.tsx` (8): choose a PDF and extract it; only pdf.js is replaced, everything after it is the real app. `App.a11y.test.tsx` (2): axe. It is *not* full coverage — most UI behaviour still needs the manual pass in §3. |
+| `src/lib/*` — pure logic | 372 unit tests, 26 files | The well-tested core: pdf, tables, clauseref, furniture, extract, ocr, net, textquality, rows, history, review, storage, dates, xlsx and the rest. `clauseref.test.ts` has 63 line starts, many from public TORs: which number is a clause, and which a quantity. `ocr.test.ts` checks that a failed run goes on with the page that failed. |
+| `src/App.tsx` — the UI | 35 tests, 3 files | Testing Library + jsdom. `App.test.tsx` (25): rows, library, filters, undo, menus, windows, a second tab. `App.extract.test.tsx` (8): choose a PDF and extract it; only pdf.js is replaced, everything after it is the real app. `App.a11y.test.tsx` (2): axe. It is *not* full coverage — most UI behaviour still needs the manual pass in §3. |
 | Everything else | — | Extraction against live APIs, OCR, PDF rendering, Excel output fidelity: **manual**. |
 
 > **`App.tsx` (3,900+ lines) is type-checked with full `strict` since 2026-12-24**, like every other file.
 > Before that, a comment that began with `@ts-nocheck` kept the check off while `typecheck` was green
 > ([`RISK_REVIEW.md`](RISK_REVIEW.md) R17). To see that it is on, plant an error: with
 > `const x: number = "text"` in `App.tsx`, `npm run typecheck` must fail. Types say nothing about what the
-> UI *does*, so the 33 UI tests and the manual pass in §3 are still needed for changes there.
+> UI *does*, so the 35 UI tests and the manual pass in §3 are still needed for changes there.
 
 ### Gotcha: `App.test.tsx` and the auto-focus race
 `addRow()` in `App.tsx` schedules a `setTimeout(…, 60)` that focuses the new row's textarea. Under load
@@ -643,7 +643,10 @@ text that `make-scanned.mjs` draws, every letter and number is the same. Only th
 lines came back as a short one (`—` → `-`). It is a clean picture, not a real scan, so this shows that the way
 works, not how well Typhoon reads a bad scan (§3d does).
 
-Still open: Gemini Flash 3.8 and Gemini Pro with a real key, and a real phone.
+**The engineer's own check** (2026-12-30, on the same preview): they went through the eight changes that alter
+how the app works, all but the one for Gemini, and reported no problem. Google refused their Gemini key.
+
+Still open: Gemini Flash 3.8 and Gemini Pro with a real key, and a real phone (not mentioned in the check).
 
 ---
 

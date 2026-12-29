@@ -27,7 +27,7 @@ prompt, and [`TESTING.md`](TESTING.md) §3b for how it is verified.
 ```bash
 npm run dev         # Vite dev server. NOTE: /api/* proxies do NOT exist here.
 npm run typecheck   # tsc --noEmit
-npm run test        # vitest run — 404 tests
+npm run test        # vitest run — 407 tests
 npm run build       # vite build → dist/
 ```
 
@@ -81,7 +81,7 @@ tools/fixtures/      Synthetic test PDFs. Own package.json ON PURPOSE — never 
   `notcomply`, `na`. A row that is `open` gets no name and no date in the Excel export.
 - **`App.tsx` is type-checked with full `strict`**, like every other file. Never begin a comment above
   its imports with `@ts-nocheck`, whatever follows it: TypeScript obeys, and that kept the check off
-  until 2026-12-24 while `typecheck` was green (RISK_REVIEW R17). The 31 tests in `App.test.tsx` and
+  until 2026-12-24 while `typecheck` was green (RISK_REVIEW R17). The 33 tests in `App.test.tsx` and
   `App.extract.test.tsx` are the main protection for UI *behaviour*; `App.a11y.test.tsx` covers
   semantics only. Neither is full coverage: manual verification still matters.
 - **Never edit `STAT_COLORS`** — shared with the Excel export (`xlsx.ts`).

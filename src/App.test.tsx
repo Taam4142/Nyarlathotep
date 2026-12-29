@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, cleanup, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
@@ -459,5 +459,23 @@ describe("App smoke tests", () => {
     expect(screen.getByText("No row contains “zzz”")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show all 1 row" }));
     expect(screen.getByLabelText("Remarks")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a refused key", "API key not valid. Please pass a valid API key.", /create a new one at aistudio/],
+    // Not the key's fault, so the key must not get the blame.
+    ["another mistake", "Request contains an invalid argument.", /^Request contains an invalid argument\.$/],
+  ])("the Gemini test names the real reason: %s", async (_, message, says) => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: { message } }), { status: 400 }));
+    try {
+      const user = userEvent.setup();
+      render(<App />);
+      await user.selectOptions(screen.getByLabelText("Extraction engine"), "gemini");
+      await user.type(screen.getByLabelText("Gemini API key"), "made-up");
+      await user.click(screen.getByRole("button", { name: /Test Connection/ }));
+      expect(await screen.findByText(says)).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
