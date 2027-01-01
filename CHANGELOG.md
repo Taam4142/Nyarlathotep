@@ -5,6 +5,8 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 
 ## [Unreleased]
 
+## [0.8.1] — 2027-01-01
+
 ### Added
 - **A logo.** The pharaoh is in the header and on the browser tab, and on the home screen of a phone.
 

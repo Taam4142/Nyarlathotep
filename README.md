@@ -1,4 +1,9 @@
-# Nyarlathotep
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/horizontal-on-dark.svg">
+    <img src="docs/logo/horizontal-color.svg" alt="Nyarlathotep" width="360">
+  </picture>
+</h1>
 
 [![CI](https://github.com/Taam4142/Nyarlathotep/actions/workflows/ci.yml/badge.svg)](https://github.com/Taam4142/Nyarlathotep/actions/workflows/ci.yml)
 
