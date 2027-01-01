@@ -5,6 +5,9 @@ Tagged releases start at `v0.1.0`; older history below is grouped by date and gi
 
 ## [Unreleased]
 
+### Added
+- **A logo.** The pharaoh is in the header and on the browser tab, and on the home screen of a phone.
+
 ### Fixed
 - **The rate limit of the server stops fast bursts too.** Its storage was too slow to count them.
 

@@ -2568,7 +2568,9 @@ function App() {
                 ☰
               </button>
               <div className="brand">
-                <div className="brand-pulse" />
+                <svg className="brand-mark" viewBox="0 0 256 256" aria-hidden="true">
+                  <path d="M48 72 A80 56 0 0 1 208 72 Z M41.3 80 H88 V104 H33.3 Z M214.7 80 H168 V104 H222.7 Z M30.7 112 H88 V136 H22.7 Z M225.3 112 H168 V136 H233.3 Z M20 144 H88 V168 H12 Z M236 144 H168 V168 H244 Z M48 176 H104 V200 H48 Z M48 208 H104 V232 H48 Z M152 176 H208 V200 H152 Z M152 208 H208 V232 H152 Z M112 176 H144 V232 H112 Z" />
+                </svg>
                 {/* <h1>, not a <span>: the page had no level-one heading at all, so
                     the heading outline started nowhere. A11Y_PLAN finding L. The global
                     * { margin: 0 } reset plus .brand-name pinning font-size/weight means
